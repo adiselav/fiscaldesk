@@ -1,0 +1,87 @@
+# Architecture
+
+## Overview
+
+Proposed design for the first release. Nothing below is implemented. A Romanian investor will record transactions against accounts and inspect annual totals. The dashboard will organize records for later D212 preparation. It will make no tax determination.
+
+## Components
+
+| Component | Planned location | Responsibility |
+| --- | --- | --- |
+| Browser | `web/` | Vue 3 Composition API, Router, Pinia, responsive forms, dashboard, Fetch and Firebase Authentication |
+| HTTP API | `api/` | Node 24, Express 5, token verification, authorization, validation and REST errors |
+| Data | Cloud Firestore | Two collections accessed by Firebase Admin in the API |
+| Identity | Firebase Authentication | Email/password registration, sign-in, sign-out and ID tokens |
+
+## Data model
+
+Each path ends in a Firestore document ID. The API returns that ID as `id`. It never accepts a client-selected owner, creation time or account name snapshot. Both collections use server timestamps for `createdAt` and immutable `userId` from the verified token.
+
+| Entity | Fields beyond id, userId and createdAt | Stored in |
+| --- | --- | --- |
+| Account | name, type, country, currency, optional description | `accounts/{id}` |
+| Transaction | accountId, accountName, assetType, optional symbol, type, amount, currency, taxWithheld, fees, date, optional notes | `transactions/{id}` |
+
+- Account type identifies a broker, bank, crypto platform, government securities account or crypto wallet. Country identifies the account provider's country where known, not the income source or tax residence. Allow unknown for a self-managed wallet.
+- Asset types are stocks, ETFs, cryptocurrencies, corporate bonds, government securities and bank deposits. Operations are buy, sell, dividend, interest and coupon. A deposit need not have a ticker.
+- One user owns many accounts. One account has many transactions. An account's currency is a form default. Each operation records its own currency, unchanged if that default changes.
+- The API copies the owned account's name into each new transaction. Renaming changes the account and filter label only. History displays the saved label, filters use the stable ID. A deliberate reassignment must verify both accounts and refresh the snapshot. Other edits preserve it.
+- Read the parent inside the same Firestore transaction as a child create or reassignment. For account deletion read the owned parent and check for at least one linked transaction before deleting, all in one atomic operation. A concurrent child creation must retry or fail if the parent disappears. Test both commit orders. On conflict return 409 and show “Move or delete this account's transactions first.”
+
+### Money and annual totals
+
+1. Enter a positive gross amount and separate, nonnegative fees and withholding in the same currency. Zero means explicitly none. Reject negative amounts, overprecision, missing currency and invalid dates. Do not silently round. Confirm gross figures against the statement before entry.
+2. Start with an explicit currency list, proposed RON, EUR and USD at two decimal places. Parse decimal input as digits into integer minor units. For example, 12.30 RON becomes 1230. Store and exchange integers, check safe integer bounds for values and sums, and format only for display. Extend the scale table before adding currencies with other precision. Crypto is an asset class, not a supported settlement unit in this proposal.
+3. Treat `date` as the user-recorded calendar date in validated YYYY-MM-DD format. Filter from January 1 inclusive to the next January 1 exclusive. Never group by creation timestamp. This is a reporting filter, not a legal determination of tax year.
+4. Group the entire filtered result by currency and operation. Sum gross amounts, fees and withholding separately. Dividends, interest and coupons are recorded receipts. A purchase records expenditure. A sale records gross proceeds. Neither sales proceeds nor the difference between yearly purchases and sales establishes realized gain. That requires matching the units sold to acquisition costs and a verified treatment of costs.
+5. Keep fees because two equal gross trades may have different charges. Defer quantity and unitPrice together until holdings or lot matching are in scope. Broker totals remain authoritative even when fractional units or rounding are involved. The first release cannot reconstruct positions or calculate realized gains.
+
+Fictional example: a 100 EUR sale, 80 EUR purchase and 5 EUR dividend produce three groups. The dashboard reports 5 EUR of gross dividend receipts, not 25 EUR of profit. A 10 RON coupon stays separate.
+
+## Main flow
+
+1. After sign-in, wait for the authentication state before opening protected routes. Send the Firebase ID token as a bearer token. Clear private Pinia state on sign-out or identity change and discard late responses for the previous user.
+2. In development the browser calls `/api/transactions` at `http://localhost:5173`. Vite proxies to `http://localhost:3000` and strips the leading `/api` once. Express receives `/transactions` with the query intact. In production serve the built SPA and proxy `/api/*` to Express over the same HTTPS origin with the same rewrite. Apply SPA history fallback only to non-API navigation. No Vite server in production.
+3. Express verifies the token with Firebase Admin. Derive the owner from the verified UID. Reject unknown or server-owned input fields. Scope every collection query by UID and check each loaded document before returning or changing it. Check account ownership on filters and transaction links. Use the same 404 for absent and foreign IDs. Apply checks to updates and deletions as well as reads. Admin access bypasses client rules. Initially deny all direct browser reads and writes.
+4. Validate allowed fields, types, lengths, enums, dates and money independently in the API. Use atomic read/check/write for dependent changes. Return a consistent error code and safe message, with field errors when useful. The browser checks `response.ok` and shows loading, empty, success or error states.
+
+| Express interface | Success | Failures to demonstrate |
+| --- | --- | --- |
+| GET /accounts or /transactions, optionally /{id} | 200 list or detail | 400 invalid filters, 401 missing/invalid token, 404 missing or foreign resource |
+| POST on either collection | 201 with created record | 400 invalid values, 401, 404 foreign account |
+| PATCH on either item | 200 updated record | 400 forbidden fields, 401, 404 |
+| DELETE on either item | 204 with no body | 401, 404, 409 linked transactions |
+
+Return a generic 500 on unexpected failures. Never log tokens, financial payloads or private error details. For each new query test two users and cross-user IDs. Before authentication exists, keep reads restricted to an isolated local fixture environment with a fixed synthetic owner. Fail closed elsewhere. Remove that temporary path before enabling authenticated data access. Never deploy a bypass.
+
+## Decisions
+
+All choices are proposed. Replace the planned task reference with evidence when delivered.
+
+| ID | Choice and reason | Alternative and trade-off | Planned task |
+| --- | --- | --- | --- |
+| D1 | One repository with separate API and web packages keeps commands independent | Workspaces reduce repetition but add coordination for two small packages | api-foundation |
+| D2 | Relative Fetch calls and one proxy contract keep URLs portable | Absolute API URLs require per-environment origins and CORS. Proxy rules must match in production | web-foundation |
+| D3 | Firebase Auth and server-side authorization cover every CRUD path | Custom sessions require another identity lifecycle. ID tokens require verification per request | api-identity |
+| D4 | Flat owner-scoped collections support cross-account history | Nested transactions simplify one account but complicate all-account queries. Flat collections require explicit owner checks | firestore-access |
+| D5 | Snapshot names avoid an extra account read per displayed row | Live name lookups reflect renames but add reads. Snapshots can differ from current names | transactions-api |
+| D6 | Refuse deletion while children exist to preserve history | Cascades are convenient but can erase many operations. Users must resolve dependencies first | accounts-api |
+| D7 | Integer amounts and explicit scales avoid binary rounding | A decimal library supports more precision but adds a dependency. Unsupported currencies must be rejected | transactions-api |
+| D8 | Use reported gross totals and fees for cash records | Unit-level lots support performance analysis but require matching and precision rules | transactions-api |
+| D9 | Pinia holds filters and results. The API groups all matching records independently of pages | Persisted aggregates may scale better but require synchronization. Initial volume must be small | api-read |
+| D10 | Start with ordinary API reads and restrictive Firestore rules | Direct listeners improve freshness but introduce a second authorization surface | Deferred reserve |
+| D11 | Keep one private PDF per transaction via Admin and existing Fetch | Multiple files and direct browser uploads require additional lifecycle and access rules. The API must cap request size | private-storage |
+| D12 | Use one ordered query for sorting and paging | Client-only sorting is simpler but misorders page boundaries. Server orders require indexes | query-api |
+
+## Extension constraints
+
+- Accept optional `accountId` and `year` on transaction lists. Query by owner, optional account and a date range. Start with descending date and document ID as a stable tie-breaker. Record required composite indexes for the actual query shapes and verify them against Firestore before deployment.
+- For multi-key sorting, allow date direction and a secondary operation type direction, then document ID as the final unique key. Test ties on both fields. Keep date first for the year range. Never compare amounts across currencies. Use the same ordered query for cursor pages and unpaged checks. Validate cursor fields, owner, filters and order on the server and always apply the verified UID independently. Reset on changes. Never sort just the loaded page.
+- From api-read onward, GET /summary?year=YYYY with optional accountId uses the same scoped filter as GET /transactions without cursor or limit. Reject invalid years and foreign accounts. Group gross amounts, fees and withholding by currency and operation with safe integer checks. The dashboard reads this endpoint from responsive-lists onward. Refresh it after writes and filter changes, not page appends. Verify totals against unpaged fixtures, including an empty year and tied dates. A full filtered scan suits small datasets but costs reads.
+- Bonus proposal: one fictional PDF per transaction, at most 2 MiB. Use authenticated PUT, GET and DELETE on /transactions/{id}/document with bounded raw bytes. Verify ID token, transaction owner and account, check type and PDF signature, and derive the private object path from verified UID and transaction ID. Deny direct Storage access. Reserve the attachment atomically on the transaction before upload, clear failed reservations safely, and block parent deletion with 409 until removal finishes. Test retries, foreign IDs and concurrent deletion. Serve as a download without public links. [Cloud Storage for Firebase](https://firebase.google.com/docs/storage/admin/start) requires Blaze. Confirm billing approval before activation.
+- A later listener may observe only owner-scoped changes under independently tested read rules. Keep writes denied. Invalidate and refetch affected pages and totals via the API, unsubscribe on logout and reset stale cursors. Keep ordinary CRUD operational without listeners.
+- Deployment requires separate runtime secrets, production indexes and rules, HTTPS routing, authorized authentication domains and a two-user smoke test. Never place service credentials in Vite variables or static output.
+
+## References
+
+[Course Vite proxy](https://mihai-gheorghe.gitbook.io/tic/advanced-vuejs/vite) · [Verify ID tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Firestore rule conditions](https://firebase.google.com/docs/firestore/security/rules-conditions) · [Query cursors](https://firebase.google.com/docs/firestore/query-data/query-cursors)
