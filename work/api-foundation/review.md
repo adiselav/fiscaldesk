@@ -1,44 +1,43 @@
 ---
 task: api-foundation
 artifact: review
-round: 1
+round: 2
 plan_version: 1
-reviewed_commit: 88c4b25
-verdict: changes-requested
+reviewed_commit: 242dac0
+verdict: approved
 ---
 
-# Code review: api-foundation, round 1
+# Code review: api-foundation, round 2
 
 ## Reviewed
 
-- `git diff main...88c4b25`: 12 files, +2408 / -0 lines
-- build: none; test: 8 passed, 0 failed; lint: no problems
-- WSL with Node 24.24.0 and npm 11.21.3. The API tests exited naturally. ESLint passed with zero warnings. No web package exists. An offline npm ci dry run checked lockfile consistency. A fresh install was not repeated in review.
-- Production changes total 83 additions and 0 deletions in 4 files. The manifest contributes 16 lines, ESLint configuration 12, app.js 38 and server.js 17. Excluded 143 test lines, 352 documentation lines and the generated 1830-line lockfile. Express 5.3.0 is the only new direct runtime dependency. ESLint 10.17.0 is development-only. All three caps pass (300 lines, 10 files, 1 dependency).
-- The eight commits on api-foundation follow GIT-1 and use the same task slug for branch and evidence (GIT-2). The 163-line plan fits the limit. No frontend, external services, credentials or unrelated changes appear in the diff.
+- `git diff main...242dac0` covers 13 files, +2522 / -0 lines. `git diff --check main...HEAD` passed.
+- In Ubuntu WSL, `nvm use` selected Node 24.24.0 and npm 11.21.3. All 10 API tests passed with natural exit. ESLint reported 0 errors and 0 warnings. No API build script or web package exists.
+- The development log records a clean install and three npm startup probes. Dependencies and startup are unchanged since round 1, so those checks were not repeated.
+- The manifest, lint configuration, application and entry point total 16 + 12 + 42 + 17 = 87 production lines across 4 files. Tests, documentation and the generated lockfile are excluded. Express 5.3.0 is the sole direct runtime dependency. ESLint 10.17.0 is development-only. All limits pass (300 lines, 10 files, 1 dependency).
+- The 163-line plan and all 11 branch commits follow the task structure and Git conventions (GIT-1, GIT-2). No frontend, protected data, credentials, external service configuration or unrelated changes appear in the diff.
 
 ## Increments
 
 | Increment | Commit | Plan step or finding | Notes |
 | --- | --- | --- | --- |
-| 1 | `e5c222f` | 1. Set up the package | R8. Independent private ES module package, locked versions, named application exports and strict lint gate match D1 and JS-1. |
-| 2 | `471822d` | 2. Assemble the HTTP pipeline | R3?R5, R7. Health returns the exact public JSON. Parsing precedes routing. Tests check objects, arrays, 102400 bytes and direct /api/health returning 404. Compatible with FE-2. The finish listener records the final status once. See F1 for a separate log path. |
-| 3 | `69a0b60` | 3. Contain errors | R4, R6?R8. Malformed and 102401-byte bodies take precedence over 404. Exact Romanian messages and stable codes cover all four statuses (JS-2). The approved headersSent branch itself causes F1. |
-| 4 | `888954c` | 4. Start only from the entry point | R1?R2. Numeric port validation, silent default, fixed warning and guarded startup conform. Tests restore PORT, retry collisions and close listeners. |
-
-All four increments match the plan. Both critique suggestions were implemented. Real HTTP tests use isolated synthetic data (TEST-1). The console check only covers an exception before any response is sent (TEST-2).
+| 1 | `e5c222f` | 1. Set up the package | R8. Independent ES module package, locked dependencies and four lint rules with a zero-warning gate match D1 and JS-1. |
+| 2 | `471822d` | 2. Assemble the HTTP pipeline | R3-R5, R7. Public health returns exact JSON. Objects and arrays reach the test router through 102400 bytes. Unmatched routes including direct /api/health return 404 (FE-2). Logging starts before parsing and records only method and final status on finish. |
+| 3 | `69a0b60` | 3. Contain errors | R4, R6-R7. Malformed and 102401-byte bodies trigger 400 and 413 before routing. Tests check exact codes and Romanian messages including 404 and 500. A misleading status alone cannot override 500 (JS-2). Increment 5 addresses late errors. |
+| 4 | `888954c` | 4. Start only from the entry point | R1-R2. Decimal validation covers boundaries, leading zeros and invalid forms. Missing PORT defaults silently. Invalid input produces one fixed warning. The listener test restores PORT, bounds collision retries and closes the server. |
+| 5 | `96914e7` | F1, step 3 | R7-R8. The justified deviation removes forwarding after headers. The local lint exemption preserves Express error middleware arity. Real HTTP tests cover both late failure paths (SEC-2, TEST-1, TEST-2). |
 
 ## Findings
 
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
-| F1 | major | `api/src/app.js:27`, `api/test/app.test.js:71-84` | After headers are sent, forwarding the original exception to Express exposes its message and stack on stderr. This violates R7 and can disclose private values embedded in errors. | SEC-2, TEST-2 | Handle late failures without forwarding private errors to the default logger or writing a second response. Leave completed responses intact and safely terminate incomplete ones. Add a regression test for a marked exception after completion, checking the single method/status log and absence of delayed error output. |
-
-Reproduced with the existing router injection under `NODE_ENV=production`. A synthetic GET handler sent `res.json({ ok: true })` and immediately threw an error containing `synthetic-late-marker`. The client received 200 and the logger recorded `GET 200`. Express also printed the marker and stack via its deferred error callback. The regression test should allow that callback to run before checking the console and use a non-test Express environment. The built-in health handler did not trigger this failure.
+| None | - | - | No new findings. | - | - |
 
 ## Previous findings
 
-None. This is the first review.
+F1 (major, round 1 at `b7d5a34`) is fixed in `96914e7`. At `api/src/app.js:28-31`, the handler returns without forwarding the exception or writing again. It preserves ended responses and destroys only unfinished ones without passing the error to the socket.
+
+Both production-mode regressions in `api/test/app.test.js:93-131` passed. The completed response retains its exact JSON and one GET 200 log. The partial case waits for the client to read the first chunk, then requires a stream TypeError and no completion log. A timeout cannot satisfy that assertion. Both tests allow deferred callbacks to run and verify zero console.error calls. The original eight tests also passed.
 
 ## Tech debt
 
@@ -47,4 +46,4 @@ None. This is the first review.
 
 ## Decision
 
-changes-requested. Return F1 to task-development for correction and regression coverage before another review.
+approved. All R1-R8 are covered. No blocker or major finding remains. Continue with task-testing.
