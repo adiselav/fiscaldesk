@@ -2,7 +2,7 @@
 task: api-foundation
 artifact: dev-log
 plan_version: 1
-round: 1
+round: 2
 status: done
 ---
 
@@ -53,21 +53,34 @@ status: done
 - Review focus: Full-string validation, numeric listen argument, environment restoration and listener cleanup.
 - Deviation from the plan: None.
 
+## Increment 5: round 2: F1
+
+- Commit: `96914e7` fix(api-foundation): contain late response errors without logging exceptions
+- Changes:
+  - `api/src/app.js` leaves ended responses intact and destroys unfinished responses without passing the exception to the socket or Express.
+  - `api/test/app.test.js` shares a production-mode HTTP listener and checks completed and interrupted responses with marked errors.
+- Decisions: Use writableEnded to preserve pending writes after end(). Keep the fourth argument for Express error dispatch with a single-line lint exemption. Wait for deferred callbacks before inspecting console.error.
+- Tests: Both F1 regressions failed before the fix with one console.error call each. The completed case verifies exact JSON and one GET 200 log. The partial case waits for the client to read the first chunk, then verifies interruption and no completion log. Both now pass without error output (R7, SEC-2, TEST-2).
+- Review focus: The partial response must neither hang nor appear complete. The test timeout bounds the read and cannot satisfy the expected stream failure.
+- Deviation from the plan: Step 3 forwarded late errors to Express. Its final handler schedules logging before checking headers, exposing exception details. F1 replaces only that branch. The pre-header JSON contract remains unchanged.
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
 | `nvm use` | Node 24.24.0 and npm 11.21.3 in Ubuntu WSL |
 | `npm --prefix api ci` | Installed 143 packages from the generated lockfile |
-| test: `npm --prefix api test` | 8 passed, 0 failed, natural exit |
+| test: `npm --prefix api test` | 10 passed, 0 failed in round 2, natural exit |
 | lint: `npm --prefix api run lint` | 0 errors, 0 warnings |
 | `env -u PORT npm --prefix api run dev` | GET /health on 3000 returned 200 |
 | `PORT=3101 npm --prefix api run dev` | GET /health on 3101 returned 200 |
 | `PORT=invalid npm --prefix api run dev` | One fixed Romanian warning, GET /health on 3000 returned 200 |
+
+Install and manual startup results are from round 1. Round 2 changed neither dependencies nor startup and ran the full API suite and lint.
 
 ## Notes for testing
 
 - From the root, run the install and startup commands above. In a separate WSL terminal use `curl -i http://localhost:3000/health`, adjusting the port for 3101. All three probes returned exactly `{"status":"ok"}` and logged `GET 200`. Each server was stopped after its probe.
 - Tests use synthetic requests. The echo and throwing handlers exist only in the test router. No external service is required.
 - No API build script or web package exists. Proxy verification remains part of web-foundation.
-- Against main, 83 production lines across four files and one direct runtime dependency. Tests, documentation and the generated lockfile are excluded.
+- Against main, 87 production lines (12 lint configuration, 16 manifest, 42 application, 17 startup) across four files and one direct runtime dependency. Tests, documentation and the generated lockfile are excluded.
