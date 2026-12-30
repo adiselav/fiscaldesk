@@ -2,6 +2,8 @@ import console from "node:console"
 import express from "express"
 
 const errors = {
+  400: { code: "INVALID_JSON", message: "Corpul cererii conține JSON invalid." },
+  413: { code: "PAYLOAD_TOO_LARGE", message: "Corpul cererii este prea mare." },
   404: { code: "NOT_FOUND", message: "Resursa nu a fost găsită." },
   500: { code: "INTERNAL_ERROR", message: "A apărut o eroare internă." }
 }
@@ -23,6 +25,12 @@ export function createApp({ log = console.log, router = express.Router() } = {})
   app.use((req, res) => sendError(res, 404))
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error)
+    if (error.type === "entity.parse.failed" && error.status === 400) {
+      return sendError(res, 400)
+    }
+    if (error.type === "entity.too.large" && error.status === 413) {
+      return sendError(res, 413)
+    }
     return sendError(res, 500)
   })
 

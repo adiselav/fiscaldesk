@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
+import console from "node:console"
 import { once } from "node:events"
 import { test } from "node:test"
 import express from "express"
@@ -54,4 +55,30 @@ test("unknown routes including the client prefix return safe 404 responses", asy
   await request("/api/health", 404, missing)
   await request("/missing", 404, missing)
   await request("/missing", 404, missing, '{"value":"body-marker"}')
+})
+
+test("malformed and oversized JSON fail before unknown route handling", async t => {
+  const request = await fixture(t)
+  await request("/missing", 400, {
+    code: "INVALID_JSON",
+    message: "Corpul cererii conține JSON invalid."
+  }, '{"value":"body-marker"')
+  await request("/missing", 413, {
+    code: "PAYLOAD_TOO_LARGE",
+    message: "Corpul cererii este prea mare."
+  }, documentOfSize(102401))
+})
+
+test("unexpected errors expose no request or exception details", async t => {
+  const errorLog = t.mock.method(console, "error", () => {})
+  const router = express.Router()
+  router.post("/path-marker", () => {
+    throw Object.assign(new Error("exception-marker"), { status: 400 })
+  })
+  const request = await fixture(t, router)
+  await request("/path-marker?q=query-marker", 500, {
+    code: "INTERNAL_ERROR",
+    message: "A apărut o eroare internă."
+  }, '{"value":"body-marker"}')
+  assert.equal(errorLog.mock.callCount(), 0)
 })
