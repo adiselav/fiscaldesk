@@ -4,7 +4,7 @@ artifact: pr
 branch: api-foundation
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/adiselav/fiscaldesk/pull/1
 ---
 
 # feat(api-foundation): add the standalone Express API and public health check
