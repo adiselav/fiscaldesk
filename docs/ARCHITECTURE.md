@@ -26,7 +26,7 @@ Each path ends in a Firestore document ID. The API returns that ID as `id`. It n
 - Asset types are stocks, ETFs, cryptocurrencies, corporate bonds, government securities and bank deposits. Operations are buy, sell, dividend, interest and coupon. A deposit need not have a ticker.
 - One user owns many accounts. One account has many transactions. An account's currency is a form default. Each operation records its own currency, unchanged if that default changes.
 - The API copies the owned account's name into each new transaction. Renaming changes the account and filter label only. History displays the saved label, filters use the stable ID. A deliberate reassignment must verify both accounts and refresh the snapshot. Other edits preserve it.
-- Read the parent inside the same Firestore transaction as a child create or reassignment. For account deletion read the owned parent and check for at least one linked transaction before deleting, all in one atomic operation. A concurrent child creation must retry or fail if the parent disappears. Test both commit orders. On conflict return 409 and show “Move or delete this account's transactions first.”
+- Read the parent inside the same Firestore transaction as a child create or reassignment. For account deletion read the owned parent and check for at least one linked transaction before deleting, all in one atomic operation. A concurrent child creation must retry or fail if the parent disappears. Test both commit orders. On conflict return 409 and show “Pentru a șterge contul, mută sau șterge mai întâi tranzacțiile asociate.”
 
 ### Money and annual totals
 
@@ -49,7 +49,7 @@ Fictional example: a 100 EUR sale, 80 EUR purchase and 5 EUR dividend produce th
 | --- | --- | --- |
 | GET /accounts or /transactions, optionally /{id} | 200 list or detail | 400 invalid filters, 401 missing/invalid token, 404 missing or foreign resource |
 | POST on either collection | 201 with created record | 400 invalid values, 401, 404 foreign account |
-| PATCH on either item | 200 updated record | 400 forbidden fields, 401, 404 |
+| PUT on either item | 200 updated record. Replace all editable fields, clearing omitted optional values. Preserve id, userId and createdAt. Only the server sets accountName on reassignment. | 400 missing required, invalid, unknown or server-managed fields, 401, 404 |
 | DELETE on either item | 204 with no body | 401, 404, 409 linked transactions |
 
 Return a generic 500 on unexpected failures. Never log tokens, financial payloads or private error details. For each new query test two users and cross-user IDs. Before authentication exists, keep reads restricted to an isolated local fixture environment with a fixed synthetic owner. Fail closed elsewhere. Remove that temporary path before enabling authenticated data access. Never deploy a bypass.

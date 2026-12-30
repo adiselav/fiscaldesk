@@ -1,6 +1,6 @@
 # FiscalDesk
 
-FiscalDesk is a web application in development for individual investors in Romania as part of the PWCC course. It will help users organize investment accounts and transactions, review annual totals by currency and operation, and prepare records for ANAF Form 212. Calculating final tax liability and filing returns are outside the planned scope.
+FiscalDesk is a web application in development for individual investors in Romania who keep accounts with different brokers, banks or crypto platforms. At the end of the year, a single bank statement may show only the net dividend received, while a broker’s report lists the gross dividend and the tax withheld. FiscalDesk will let users record that payment once, link it to the investment account and check the amounts against both statements. Users will be able to add, view, correct and delete accounts and transactions in Romanian. The annual view will group purchases, sales, dividends, interest and coupons by currency and show fees and withheld tax separately. Investors who need to complete [ANAF Form 212](https://static.anaf.ro/static/10/Anaf/AsistentaContribuabili_r/Toateformularele/Toate_Formularele.html) can use these records to review their figures. The first release will report sale proceeds without calculating taxable gains, determining filing obligations or submitting a return.
 
 ## Features
 
@@ -25,7 +25,7 @@ From the repository root in WSL with NVM loaded, run `nvm use` and check `node -
 | Setting | Meaning | Planned default |
 | --- | --- | --- |
 | PORT | Express development port | 3000 |
-| Vite development server | Browser entry point | http://localhost:5173 |
+| Vite development server | Browser entry point | `http://localhost:5173` |
 | /api | Same-origin request prefix | Removed before Express |
 
 Firebase is not configured. Keep secrets outside Git and out of frontend builds. Use fictional examples only, including in screenshots, test reports and any future `.env.example`.
