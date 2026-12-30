@@ -1,6 +1,6 @@
 # Known issues
 
-Record confirmed, unresolved defects from testing. No application has been tested yet.
+Record confirmed, unresolved defects from testing.
 
 | ID | Description | Severity | Found in | Status |
 | --- | --- | --- | --- | --- |

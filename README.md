@@ -6,37 +6,53 @@ FiscalDesk is a web application in development for individual investors in Roman
 
 | Feature | Interface | Since |
 | --- | --- | --- |
-| No application features yet | No running UI or API | Planning |
+| Public health check | `GET /health` returns HTTP 200 and `{"status":"ok"}` | api-foundation |
 
-The repository contains the development workflow and initial documentation. The [roadmap](docs/ROADMAP.md) separates core features from optional extensions. The [architecture](docs/ARCHITECTURE.md) describes proposed behavior and trade-offs.
+The standalone Express 5 API runs without credentials or external services. The browser client, Firebase integration and investment records are [planned](docs/ROADMAP.md).
 
 ## Requirements
 
-- Git, GitHub CLI and a coding agent that supports repository skills.
-- Node.js 24.24.0 via NVM, with bundled npm. Use Bash in Ubuntu WSL for project commands. The editor can run on Windows.
-- Planned stack: JavaScript, Express 5, Firebase Admin, Firestore, Firebase Authentication, Vue 3, Vite, Vue Router and Pinia.
+- Node.js 24.24.0 with bundled npm. Use Bash in Ubuntu WSL with NVM loaded.
+- For the development workflow, use Git, GitHub CLI and a coding agent that supports repository skills.
 
 ## Setup
 
-From the repository root in WSL with NVM loaded, run `nvm use` and check `node --version` against `.nvmrc`. This selects an installed runtime. No application packages or lockfiles exist yet.
+From the repository root, select the version in `.nvmrc` and install the locked API dependencies.
+
+```bash
+nvm use
+npm --prefix api ci
+```
 
 ## Configuration
 
-| Setting | Meaning | Planned default |
-| --- | --- | --- |
-| PORT | Express development port | 3000 |
-| Vite development server | Browser entry point | `http://localhost:5173` |
-| /api | Same-origin request prefix | Removed before Express |
-
-Firebase is not configured. Keep secrets outside Git and out of frontend builds. Use fictional examples only, including in screenshots, test reports and any future `.env.example`.
+Set `PORT` in the environment to decimal digits representing 1–65535. Leading zeros are allowed. An unset port defaults to 3000 silently. An empty or invalid value triggers one Romanian warning and selects 3000 without printing the supplied value.
 
 ## Run
 
-Unavailable until the corresponding projects and scripts exist. Planned commands in separate WSL terminals are `npm --prefix api run dev` and `npm --prefix web run dev`. See [routing](docs/ARCHITECTURE.md#main-flow).
+```bash
+npm --prefix api run dev
+```
+
+In a second terminal, check the default port with `curl -i http://localhost:3000/health`. Expect HTTP 200, the health JSON above and one `GET 200` log entry. To use another port, stop the server with Ctrl+C, run `PORT=3101 npm --prefix api run dev` and adjust the URL.
+
+Call Express directly without the planned Vite prefix. Direct `GET /api/health` returns 404. Express parses `application/json` objects and arrays up to 100 KiB (102400 bytes) before routing. JSON errors contain a stable `code` and a Romanian `message`.
+
+| HTTP | Code | Cause |
+| --- | --- | --- |
+| 400 | `INVALID_JSON` | Invalid JSON body |
+| 413 | `PAYLOAD_TOO_LARGE` | JSON body exceeds 100 KiB |
+| 404 | `NOT_FOUND` | No matching route |
+| 500 | `INTERNAL_ERROR` | Unexpected failure before headers are sent |
 
 ## Test
 
-Unavailable. The planned commands are `npm --prefix api test` (node:test) and `npm --prefix web test` (Vitest in run mode). The first manual demonstration will use two fictional users to check data isolation alongside normal CRUD, filters and totals.
+```bash
+npm --prefix api test
+npm --prefix api run lint
+```
+
+The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. There is no API build step or web package yet. See the [test report](work/done/api-foundation/test-report.md) for manual checks.
 
 ## Development workflow
 

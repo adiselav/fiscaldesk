@@ -2,18 +2,21 @@
 
 ## Overview
 
-Proposed design for the first release. Nothing below is implemented. A Romanian investor will record transactions against accounts and inspect annual totals. The dashboard will organize records for later D212 preparation. It will make no tax determination.
+The standalone Express API serves a public health check. The browser, identity, persistence and investment features below are planned. A Romanian investor will record transactions against accounts and inspect annual totals. The dashboard will organize records for later D212 preparation. It will make no tax determination.
 
 ## Components
 
-| Component | Planned location | Responsibility |
+| Component | Location | Responsibility |
 | --- | --- | --- |
 | Browser | `web/` | Vue 3 Composition API, Router, Pinia, responsive forms, dashboard, Fetch and Firebase Authentication |
-| HTTP API | `api/` | Node 24, Express 5, token verification, authorization, validation and REST errors |
+| API startup | [server.js](../api/src/server.js) | Validate PORT and start the listener only on direct execution or explicit startup so imports open no sockets (api-foundation) |
+| HTTP API | [app.js](../api/src/app.js) | Create an Express 5 app with an injectable router and logger for isolated HTTP tests (api-foundation) |
 | Data | Cloud Firestore | Two collections accessed by Firebase Admin in the API |
 | Identity | Firebase Authentication | Email/password registration, sign-in, sign-out and ID tokens |
 
 ## Data model
+
+The health check stores no data (api-foundation). The following model is planned.
 
 Each path ends in a Firestore document ID. The API returns that ID as `id`. It never accepts a client-selected owner, creation time or account name snapshot. Both collections use server timestamps for `createdAt` and immutable `userId` from the verified token.
 
@@ -40,6 +43,12 @@ Fictional example: a 100 EUR sale, 80 EUR purchase and 5 EUR dividend produce th
 
 ## Main flow
 
+### Public health check (api-foundation)
+
+Express registers a completion logger, parses JSON up to 100 KiB and answers public `GET /health` with 200 and `{"status":"ok"}`. Parsing failures (400 or 413) take precedence over routing. The default router is empty, so unmatched requests including direct `GET /api/health` reach the 404 handler. Before headers are sent, unexpected errors return 500. All four errors use fixed codes and Romanian messages.
+
+### Planned investment requests
+
 1. After sign-in, wait for the authentication state before opening protected routes. Send the Firebase ID token as a bearer token. Clear private Pinia state on sign-out or identity change and discard late responses for the previous user.
 2. In development the browser calls `/api/transactions` at `http://localhost:5173`. Vite proxies to `http://localhost:3000` and strips the leading `/api` once. Express receives `/transactions` with the query intact. In production serve the built SPA and proxy `/api/*` to Express over the same HTTPS origin with the same rewrite. Apply SPA history fallback only to non-API navigation. No Vite server in production.
 3. Express verifies the token with Firebase Admin. Derive the owner from the verified UID. Reject unknown or server-owned input fields. Scope every collection query by UID and check each loaded document before returning or changing it. Check account ownership on filters and transaction links. Use the same 404 for absent and foreign IDs. Apply checks to updates and deletions as well as reads. Admin access bypasses client rules. Initially deny all direct browser reads and writes.
@@ -56,11 +65,12 @@ Return a generic 500 on unexpected failures. Never log tokens, financial payload
 
 ## Decisions
 
-All choices are proposed. Replace the planned task reference with evidence when delivered.
+Rows with test links describe implemented behavior. Other decisions are proposed.
 
-| ID | Choice and reason | Alternative and trade-off | Planned task |
+| ID | Choice and reason | Alternative and trade-off | Task |
 | --- | --- | --- | --- |
-| D1 | One repository with separate API and web packages keeps commands independent | Workspaces reduce repetition but add coordination for two small packages | api-foundation |
+| D1 | A standalone API package keeps startup and checks independent of the future web package | Workspaces reduce repetition but require coordination | [api-foundation](../api/test/server.test.js) |
+| D13 | Log only method and status on finish. After headers, preserve ended responses and interrupt unfinished ones to keep exception details private | Forwarding late errors to Express can expose exceptions on stderr (F1) | [api-foundation](../api/test/app.test.js) |
 | D2 | Relative Fetch calls and one proxy contract keep URLs portable | Absolute API URLs require per-environment origins and CORS. Proxy rules must match in production | web-foundation |
 | D3 | Firebase Auth and server-side authorization cover every CRUD path | Custom sessions require another identity lifecycle. ID tokens require verification per request | api-identity |
 | D4 | Flat owner-scoped collections support cross-account history | Nested transactions simplify one account but complicate all-account queries. Flat collections require explicit owner checks | firestore-access |

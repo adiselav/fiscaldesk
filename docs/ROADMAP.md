@@ -1,14 +1,14 @@
 # Roadmap
 
-The roadmap covers 20 planned tasks. Verify the core application (01–15) before starting optional extensions (16–20). No task has started.
+The roadmap covers 20 approved tasks. Verify the core application (01–15) before starting optional extensions (16–20).
 
-## Planned increments
+## Increments
 
 Stages 1–9 follow the [assignment](https://mihai-gheorghe.gitbook.io/tic/evaluation/individual-assignment). Stage 10 is optional finalization. B marks optional extensions. Each row has one implementation layer. Estimates include additions and deletions in production, including hand-written configuration. Runtime counts new direct dependencies. Risk indicates how likely a task is to exceed its size limits.
 
 | # | Stage | Slug | Layer | Lines | Files | Runtime | Risk | Acceptance evidence required | Status | PR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 01 | 1 | api-foundation | API | 85–145 | 4–6 | 1 express | Low | Express 5 reads PORT, parses JSON, logs safely, returns health 200 and unknown route 404. Test without a persistent server. | planned | — |
+| 01 | 1 | api-foundation | API | 85–145 | 4–6 | 1 express | Low | Express 5 reads PORT, parses JSON, logs safely, returns health 200 and unknown route 404. Test without a persistent server. | done | [#1](https://github.com/adiselav/fiscaldesk/pull/1) |
 | 02 | 2 | web-foundation | Web | 115–205 | 6–9 | 1 vue | Medium | Minimal JS create-vue build, Vitest render and relative /api/health from Vite 5173 reach existing Express 3000 as /health. No API edits. | planned | — |
 | 03 | 2 | web-router | Web | 40–85 | 3–5 | 1 vue-router | Low | Register Router, verify route navigation and unknown-path fallback. | planned | — |
 | 04 | 2 | web-state | Web | 45–95 | 3–5 | 1 pinia | Low | Pinia holds account and year filters. Changing and resetting them is isolated between store instances. | planned | — |
@@ -70,6 +70,7 @@ Stages 1–9 follow the [assignment](https://mihai-gheorghe.gitbook.io/tic/evalu
 
 | Slug | Description | Found in |
 | --- | --- | --- |
+| web-foundation | Task 02 will verify that Vite on 5173 forwards relative `GET /api/health` to Express on 3000 as `GET /health`. | api-foundation |
 | fiscal-research | D212 guidance, annual estimates and CASS analysis only after separate verification of relevant official ANAF sources by year | Product brief |
 | currency-conversion | Verify source, rate date and rounding before converting currencies | Product brief |
 | data-tools | Consider CSV import, PDF export and charts as separate future tasks | Product brief |
