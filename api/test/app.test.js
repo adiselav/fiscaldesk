@@ -3,16 +3,23 @@ import { Buffer } from "node:buffer"
 import console from "node:console"
 import { once } from "node:events"
 import { test } from "node:test"
+import { setImmediate } from "node:timers/promises"
 import express from "express"
 import { createApp } from "../src/app.js"
 
-async function fixture(t, router) {
+async function listen(t, router) {
   const logs = []
   const app = createApp({ router, log: (...args) => logs.push(args) })
+  app.set("env", "production")
   const server = app.listen(0, "127.0.0.1")
   t.after(() => server[Symbol.asyncDispose]())
   await once(server, "listening")
   const base = `http://127.0.0.1:${server.address().port}`
+  return { base, logs }
+}
+
+async function fixture(t, router) {
+  const { base, logs } = await listen(t, router)
 
   return async (path, status, expected, body) => {
     const method = body === undefined ? "GET" : "POST"
@@ -80,5 +87,45 @@ test("unexpected errors expose no request or exception details", async t => {
     code: "INTERNAL_ERROR",
     message: "A apărut o eroare internă."
   }, '{"value":"body-marker"}')
+  assert.equal(errorLog.mock.callCount(), 0)
+})
+
+async function flushErrorCallbacks() {
+  // The router, application and final handler each defer their callback.
+  for (let turn = 0; turn < 3; turn++) await setImmediate()
+}
+
+test("late errors preserve completed responses without logging the exception", async t => {
+  const errorLog = t.mock.method(console, "error", () => {})
+  const router = express.Router()
+  router.get("/completed", (req, res) => {
+    res.json({ ok: true })
+    throw new Error("late-marker")
+  })
+  const request = await fixture(t, router)
+  await request("/completed", 200, { ok: true })
+  await flushErrorCallbacks()
+  assert.equal(errorLog.mock.callCount(), 0)
+})
+
+test("late errors abort partial responses without logging the exception", async t => {
+  const errorLog = t.mock.method(console, "error", () => {})
+  const router = express.Router()
+  const received = Promise.withResolvers()
+  router.get("/partial", async (req, res) => {
+    res.write("partial")
+    await received.promise
+    throw new Error("partial-marker")
+  })
+  const { base, logs } = await listen(t, router)
+  const signal = globalThis.AbortSignal.timeout(5000)
+  const response = await globalThis.fetch(base + "/partial", { signal })
+  const reader = response.body.getReader()
+  const chunk = await reader.read()
+  received.resolve()
+  assert.equal(Buffer.from(chunk.value).toString(), "partial")
+  await assert.rejects(reader.read(), { name: "TypeError" })
+  await flushErrorCallbacks()
+  assert.deepEqual(logs, [])
   assert.equal(errorLog.mock.callCount(), 0)
 })
