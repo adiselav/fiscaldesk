@@ -1,0 +1,28 @@
+{
+  "name": "fiscaldesk-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^31.0.1",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.14.0"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.12.0"
+  }
+}
