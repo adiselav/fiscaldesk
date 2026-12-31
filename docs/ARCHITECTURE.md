@@ -8,7 +8,8 @@ The Vue 3 client checks the public Express endpoint through Vite during developm
 
 | Component | Location | Responsibility |
 | --- | --- | --- |
-| Browser | [main.js](../web/src/main.js), [App.vue](../web/src/App.vue) | Mount one Vue 3 Composition API component and keep connection feedback local to the page (web-foundation) |
+| Browser | [main.js](../web/src/main.js), [App.vue](../web/src/App.vue) | Install `vue-router@5.7.7` before mounting Vue 3. Keep navigation and live connection feedback outside RouterView so they persist across pages (web-router) |
+| Routes | [router.js](../web/src/router.js), [views](../web/src/views/) | Match `/`, `/despre` and a final catch-all to HomeView, AboutView and NotFoundView respectively (web-router) |
 | Development proxy | [vite.config.js](../web/vite.config.js) | Keep browser requests on the Vite origin and forward API traffic to Express (web-foundation) |
 | API startup | [server.js](../api/src/server.js) | Validate PORT and start the listener only on direct execution or explicit startup so imports open no sockets (api-foundation) |
 | HTTP API | [app.js](../api/src/app.js) | Create an Express 5 app with an injectable router and logger for isolated HTTP tests (api-foundation) |
@@ -17,7 +18,7 @@ The Vue 3 client checks the public Express endpoint through Vite during developm
 
 ## Data model
 
-The health check stores no data (api-foundation). The following model is planned.
+The health check stores no data (api-foundation). Public navigation adds no stored records (web-router). The following model is planned.
 
 Each path ends in a Firestore document ID. The API returns that ID as `id`. It never accepts a client-selected owner, creation time or account name snapshot. Both collections use server timestamps for `createdAt` and immutable `userId` from the verified token.
 
@@ -48,6 +49,12 @@ Fictional example: a 100 EUR sale, 80 EUR purchase and 5 EUR dividend produce th
 
 Express registers a completion logger, parses JSON up to 100 KiB and answers public `GET /health` with 200 and `{"status":"ok"}`. Parsing failures (400 or 413) take precedence over routing. The default router is empty, so unmatched requests including direct `GET /api/health` reach the 404 handler. Before headers are sent, unexpected errors return 500. All four errors use fixed codes and Romanian messages.
 
+### Public navigation (web-router)
+
+The “Navigare principală” links wrap on narrow screens and show keyboard focus. Only the active link has `aria-current="page"` and a bold underline. Unknown non-API paths retain their URL and offer “Acasă” with neither navigation link selected.
+
+Only the routed view changes during navigation. App keeps the same status region and retry state without another automatic request. Express and the Vite proxy are unchanged. The health check remains the only API integration. Vite proxies `/api/missing` to Express for a JSON 404 and serves the app for `/apix/health`.
+
 ### Connection status (web-foundation)
 
 On mount, Fetch sends one relative `GET /api/health` to Vite on strict port 5173. Vite forwards it to `http://localhost:3000/health`. It removes one leading `/api` segment, preserves the query string and ignores paths such as `/apix/health`.
@@ -56,7 +63,7 @@ A local `ref` tracks pending, success and failure without storing data. Only HTT
 
 ### Planned investment requests
 
-Vue Router navigation (03) and shared Pinia filters (04) are planned.
+Shared Pinia filters are planned for web-state (04).
 
 1. After sign-in, wait for the authentication state before opening protected routes. Send the Firebase ID token as a bearer token. Clear private Pinia state on sign-out or identity change and discard late responses for the previous user.
 2. In development the browser calls `/api/transactions` at `http://localhost:5173`. Vite proxies to `http://localhost:3000` and strips the leading `/api` once. Express receives `/transactions` with the query intact. In production serve the built SPA and proxy `/api/*` to Express over the same HTTPS origin with the same rewrite. Apply SPA history fallback only to non-API navigation. No Vite server in production.
@@ -81,6 +88,7 @@ Rows with test links describe implemented behavior. Other decisions are proposed
 | D1 | A standalone API package keeps startup and checks independent of the web package | Workspaces reduce repetition but require coordination | [api-foundation](../api/test/server.test.js) |
 | D13 | Log only method and status on finish. After headers, preserve ended responses and interrupt unfinished ones to keep exception details private | Forwarding late errors to Express can expose exceptions on stderr (F1) | [api-foundation](../api/test/app.test.js) |
 | D2 | Relative Fetch calls and one proxy contract keep URLs portable | Absolute API URLs require per-environment origins and CORS. Proxy rules must match in production | [web-foundation](../web/test/proxy.test.js) |
+| D14 | HTML5 history supports direct paths and native Back/Forward. Tests reuse the routes with fresh memory history for isolation | Hash history avoids server fallback but changes URLs. Production hosting must serve the SPA for non-API navigation (20) | [web-router](../web/test/App.test.js) |
 | D3 | Firebase Auth and server-side authorization cover every CRUD path | Custom sessions require another identity lifecycle. ID tokens require verification per request | api-identity |
 | D4 | Flat owner-scoped collections support cross-account history | Nested transactions simplify one account but complicate all-account queries. Flat collections require explicit owner checks | firestore-access |
 | D5 | Snapshot names avoid an extra account read per displayed row | Live name lookups reflect renames but add reads. Snapshots can differ from current names | transactions-api |

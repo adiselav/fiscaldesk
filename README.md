@@ -8,6 +8,7 @@ FiscalDesk is a web application in development for individual investors in Roman
 | --- | --- | --- |
 | Public health check | `GET /health` returns HTTP 200 and `{"status":"ok"}` | api-foundation |
 | Connection status | Romanian Vue 3 page with automatic verification and manual retry via `GET /api/health` | web-foundation |
+| Romanian navigation | **Acasă** (`/`), **Despre** (`/despre`) and a link home from unknown pages | web-router |
 
 The Vue client and Express 5 API run locally without credentials or external services. Firebase integration and investment records are [planned](docs/ROADMAP.md).
 
@@ -45,7 +46,11 @@ Start Vite in the second terminal. Port 5173 must be free.
 npm --prefix web run dev
 ```
 
-Open [FiscalDesk](http://localhost:5173). The page shows “Se verifică conexiunea…” while it checks once. Only HTTP 200 with exactly `{"status":"ok"}` shows “Conexiunea funcționează.”
+Open [FiscalDesk](http://localhost:5173). Use Tab to focus a link and Enter to follow it. The current link is bold and underlined. **Despre** explains the planned D212 workflow. Links and browser Back/Forward change pages without reloading or repeating the connection check.
+
+Open or refresh [an unknown path](http://localhost:5173/necunoscut/a). The address stays unchanged and “Pagina nu a fost găsită” appears. Select **Acasă** to return home.
+
+Each full load checks the connection once. Every page shows “Se verifică conexiunea…” during the request. Only HTTP 200 with exactly `{"status":"ok"}` shows “Conexiunea funcționează.”
 
 To test recovery, stop Express and reload the page. Network errors, other HTTP statuses and invalid responses show “Conexiunea nu a putut fi verificată.” Restart Express and select **Reîncearcă** to check again without reloading. The button disappears during the request and returns only on failure.
 
@@ -53,7 +58,7 @@ To test recovery, stop Express and reload the page. Network errors, other HTTP s
 
 Vite forwards `curl -i http://localhost:5173/api/health` to Express as `GET /health`. Check Express directly with `curl -i http://localhost:3000/health`. Expect HTTP 200, the health JSON above and one `GET 200` log entry. For standalone API testing on another port, stop the server with Ctrl+C, run `PORT=3101 npm --prefix api run dev` and adjust the URL.
 
-The Vite development proxy always targets port 3000. Direct `GET /api/health` returns 404. Express parses `application/json` objects and arrays up to 100 KiB (102400 bytes) before routing. JSON errors contain a stable `code` and a Romanian `message`.
+The Vite development proxy always targets port 3000. On port 5173, `/api/missing` returns the Express JSON 404, while `/apix/health` displays the missing page. On port 3000, Express returns 404 for `GET /api/health`. Express parses `application/json` objects and arrays up to 100 KiB (102400 bytes) before routing. JSON errors contain a stable `code` and a Romanian `message`.
 
 | HTTP | Code | Cause |
 | --- | --- | --- |
@@ -72,9 +77,9 @@ npm --prefix web run lint
 npm --prefix web run build
 ```
 
-The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. Vitest runs the component and proxy tests once. Vite writes the production build to `web/dist/`. The development proxy is separate from the build. The API has no build step.
+The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. Vitest runs the component, routing and proxy tests once. Vite writes the production build to `web/dist/`. The development proxy is separate from the build. The API has no build step.
 
-See the [API](work/done/api-foundation/test-report.md) and [browser](work/done/web-foundation/test-report.md) reports for manual checks and [technical debt](docs/TECH_DEBT.md) for web test dependency warnings.
+See the [API](work/done/api-foundation/test-report.md), [connection](work/done/web-foundation/test-report.md) and [navigation](work/done/web-router/test-report.md) reports for manual checks and [technical debt](docs/TECH_DEBT.md) for web test dependency warnings.
 
 ## Development workflow
 
