@@ -4,7 +4,7 @@ artifact: pr
 branch: web-foundation
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/adiselav/fiscaldesk/pull/2
 ---
 
 # feat(web-foundation): show Express availability in the Vue client
