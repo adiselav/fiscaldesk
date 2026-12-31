@@ -29,7 +29,7 @@ onMounted(checkConnection)
 
 <template>
   <main>
-    <h1>FiscalDesk</h1>
+    <RouterView />
     <p role="status" :class="state">{{ messages[state] }}</p>
     <button v-if="state === 'failure'" type="button" @click="retry">Reîncearcă</button>
   </main>
