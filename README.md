@@ -7,8 +7,9 @@ FiscalDesk is a web application in development for individual investors in Roman
 | Feature | Interface | Since |
 | --- | --- | --- |
 | Public health check | `GET /health` returns HTTP 200 and `{"status":"ok"}` | api-foundation |
+| Connection status | Romanian Vue 3 page with automatic verification and manual retry via `GET /api/health` | web-foundation |
 
-The standalone Express 5 API runs without credentials or external services. The browser client, Firebase integration and investment records are [planned](docs/ROADMAP.md).
+The Vue client and Express 5 API run locally without credentials or external services. Firebase integration and investment records are [planned](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -17,11 +18,12 @@ The standalone Express 5 API runs without credentials or external services. The 
 
 ## Setup
 
-From the repository root, select the version in `.nvmrc` and install the locked API dependencies.
+From the repository root, select the version in `.nvmrc` and install the locked dependencies for both packages.
 
 ```bash
 nvm use
 npm --prefix api ci
+npm --prefix web ci
 ```
 
 ## Configuration
@@ -30,13 +32,28 @@ Set `PORT` in the environment to decimal digits representing 1–65535. Leading 
 
 ## Run
 
+Run `nvm use` from the repository root in each terminal. Start Express in the first terminal on port 3000.
+
 ```bash
+unset PORT
 npm --prefix api run dev
 ```
 
-In a second terminal, check the default port with `curl -i http://localhost:3000/health`. Expect HTTP 200, the health JSON above and one `GET 200` log entry. To use another port, stop the server with Ctrl+C, run `PORT=3101 npm --prefix api run dev` and adjust the URL.
+Start Vite in the second terminal. Port 5173 must be free.
 
-Call Express directly without the planned Vite prefix. Direct `GET /api/health` returns 404. Express parses `application/json` objects and arrays up to 100 KiB (102400 bytes) before routing. JSON errors contain a stable `code` and a Romanian `message`.
+```bash
+npm --prefix web run dev
+```
+
+Open [FiscalDesk](http://localhost:5173). The page shows “Se verifică conexiunea…” while it checks once. Only HTTP 200 with exactly `{"status":"ok"}` shows “Conexiunea funcționează.”
+
+To test recovery, stop Express and reload the page. Network errors, other HTTP statuses and invalid responses show “Conexiunea nu a putut fi verificată.” Restart Express and select **Reîncearcă** to check again without reloading. The button disappears during the request and returns only on failure.
+
+### Verify the API
+
+Vite forwards `curl -i http://localhost:5173/api/health` to Express as `GET /health`. Check Express directly with `curl -i http://localhost:3000/health`. Expect HTTP 200, the health JSON above and one `GET 200` log entry. For standalone API testing on another port, stop the server with Ctrl+C, run `PORT=3101 npm --prefix api run dev` and adjust the URL.
+
+The Vite development proxy always targets port 3000. Direct `GET /api/health` returns 404. Express parses `application/json` objects and arrays up to 100 KiB (102400 bytes) before routing. JSON errors contain a stable `code` and a Romanian `message`.
 
 | HTTP | Code | Cause |
 | --- | --- | --- |
@@ -49,10 +66,15 @@ Call Express directly without the planned Vite prefix. Direct `GET /api/health` 
 
 ```bash
 npm --prefix api test
+npm --prefix web test
 npm --prefix api run lint
+npm --prefix web run lint
+npm --prefix web run build
 ```
 
-The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. There is no API build step or web package yet. See the [test report](work/done/api-foundation/test-report.md) for manual checks.
+The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. Vitest runs the component and proxy tests once. Vite writes the production build to `web/dist/`. The development proxy is separate from the build. The API has no build step.
+
+See the [API](work/done/api-foundation/test-report.md) and [browser](work/done/web-foundation/test-report.md) reports for manual checks and [technical debt](docs/TECH_DEBT.md) for web test dependency warnings.
 
 ## Development workflow
 

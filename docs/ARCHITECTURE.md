@@ -2,13 +2,14 @@
 
 ## Overview
 
-The standalone Express API serves a public health check. The browser, identity, persistence and investment features below are planned. A Romanian investor will record transactions against accounts and inspect annual totals. The dashboard will organize records for later D212 preparation. It will make no tax determination.
+The Vue 3 client checks the public Express endpoint through Vite during development. Identity, persistence and investment features are planned. A Romanian investor will record transactions against accounts and inspect annual totals. The dashboard will organize records for later D212 preparation. It will make no tax determination.
 
 ## Components
 
 | Component | Location | Responsibility |
 | --- | --- | --- |
-| Browser | `web/` | Vue 3 Composition API, Router, Pinia, responsive forms, dashboard, Fetch and Firebase Authentication |
+| Browser | [main.js](../web/src/main.js), [App.vue](../web/src/App.vue) | Mount one Vue 3 Composition API component and keep connection feedback local to the page (web-foundation) |
+| Development proxy | [vite.config.js](../web/vite.config.js) | Keep browser requests on the Vite origin and forward API traffic to Express (web-foundation) |
 | API startup | [server.js](../api/src/server.js) | Validate PORT and start the listener only on direct execution or explicit startup so imports open no sockets (api-foundation) |
 | HTTP API | [app.js](../api/src/app.js) | Create an Express 5 app with an injectable router and logger for isolated HTTP tests (api-foundation) |
 | Data | Cloud Firestore | Two collections accessed by Firebase Admin in the API |
@@ -47,7 +48,15 @@ Fictional example: a 100 EUR sale, 80 EUR purchase and 5 EUR dividend produce th
 
 Express registers a completion logger, parses JSON up to 100 KiB and answers public `GET /health` with 200 and `{"status":"ok"}`. Parsing failures (400 or 413) take precedence over routing. The default router is empty, so unmatched requests including direct `GET /api/health` reach the 404 handler. Before headers are sent, unexpected errors return 500. All four errors use fixed codes and Romanian messages.
 
+### Connection status (web-foundation)
+
+On mount, Fetch sends one relative `GET /api/health` to Vite on strict port 5173. Vite forwards it to `http://localhost:3000/health`. It removes one leading `/api` segment, preserves the query string and ignores paths such as `/apix/health`.
+
+A local `ref` tracks pending, success and failure without storing data. Only HTTP 200 with exactly `{"status":"ok"}` succeeds. The status region shows fixed Romanian messages. [Retry](../web/test/App.test.js) enters pending synchronously to prevent overlapping requests. There is no polling.
+
 ### Planned investment requests
+
+Vue Router navigation (03) and shared Pinia filters (04) are planned.
 
 1. After sign-in, wait for the authentication state before opening protected routes. Send the Firebase ID token as a bearer token. Clear private Pinia state on sign-out or identity change and discard late responses for the previous user.
 2. In development the browser calls `/api/transactions` at `http://localhost:5173`. Vite proxies to `http://localhost:3000` and strips the leading `/api` once. Express receives `/transactions` with the query intact. In production serve the built SPA and proxy `/api/*` to Express over the same HTTPS origin with the same rewrite. Apply SPA history fallback only to non-API navigation. No Vite server in production.
@@ -69,9 +78,9 @@ Rows with test links describe implemented behavior. Other decisions are proposed
 
 | ID | Choice and reason | Alternative and trade-off | Task |
 | --- | --- | --- | --- |
-| D1 | A standalone API package keeps startup and checks independent of the future web package | Workspaces reduce repetition but require coordination | [api-foundation](../api/test/server.test.js) |
+| D1 | A standalone API package keeps startup and checks independent of the web package | Workspaces reduce repetition but require coordination | [api-foundation](../api/test/server.test.js) |
 | D13 | Log only method and status on finish. After headers, preserve ended responses and interrupt unfinished ones to keep exception details private | Forwarding late errors to Express can expose exceptions on stderr (F1) | [api-foundation](../api/test/app.test.js) |
-| D2 | Relative Fetch calls and one proxy contract keep URLs portable | Absolute API URLs require per-environment origins and CORS. Proxy rules must match in production | web-foundation |
+| D2 | Relative Fetch calls and one proxy contract keep URLs portable | Absolute API URLs require per-environment origins and CORS. Proxy rules must match in production | [web-foundation](../web/test/proxy.test.js) |
 | D3 | Firebase Auth and server-side authorization cover every CRUD path | Custom sessions require another identity lifecycle. ID tokens require verification per request | api-identity |
 | D4 | Flat owner-scoped collections support cross-account history | Nested transactions simplify one account but complicate all-account queries. Flat collections require explicit owner checks | firestore-access |
 | D5 | Snapshot names avoid an extra account read per displayed row | Live name lookups reflect renames but add reads. Snapshots can differ from current names | transactions-api |
