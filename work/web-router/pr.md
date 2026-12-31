@@ -4,7 +4,7 @@ artifact: pr
 branch: web-router
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/adiselav/fiscaldesk/pull/3
 ---
 
 # feat(web-router): add accessible Romanian navigation with Vue Router
