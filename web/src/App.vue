@@ -29,6 +29,10 @@ onMounted(checkConnection)
 
 <template>
   <main>
+    <nav aria-label="Navigare principală">
+      <RouterLink to="/">Acasă</RouterLink>
+      <RouterLink to="/despre">Despre</RouterLink>
+    </nav>
     <RouterView />
     <p role="status" :class="state">{{ messages[state] }}</p>
     <button v-if="state === 'failure'" type="button" @click="retry">Reîncearcă</button>
@@ -54,6 +58,28 @@ main {
   overflow-wrap: anywhere;
 }
 
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+a { color: #08675a; text-underline-offset: 0.3em; }
+nav a { text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+nav a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline 0.15em;
+}
+
+[role="status"] {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #dce6e8;
+  font-size: 1rem;
+}
+
 h1 { margin: 0; letter-spacing: -0.04em; }
 p { margin: 0.75rem 0 0; }
 .success { color: #08675a; }
@@ -71,5 +97,6 @@ button {
 }
 
 button:hover { background: #064e45; }
+a:focus-visible,
 button:focus-visible { outline: 3px solid #174b93; outline-offset: 3px; }
 </style>
