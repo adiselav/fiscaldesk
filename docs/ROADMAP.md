@@ -10,7 +10,7 @@ Stages 1–9 follow the [assignment](https://mihai-gheorghe.gitbook.io/tic/evalu
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 01 | 1 | api-foundation | API | 85–145 | 4–6 | 1 express | Low | Express 5 reads PORT, parses JSON, logs safely, returns health 200 and unknown route 404. Test without a persistent server. | done | [#1](https://github.com/adiselav/fiscaldesk/pull/1) |
 | 02 | 2 | web-foundation | Web | 115–205 | 6–9 | 1 vue | Medium | Minimal JS create-vue build, Vitest render and relative /api/health from Vite 5173 reach existing Express 3000 as /health. No API edits. | done | [#2](https://github.com/adiselav/fiscaldesk/pull/2) |
-| 03 | 2 | web-router | Web | 40–85 | 3–5 | 1 vue-router | Low | Register Router, verify route navigation and unknown-path fallback. | planned | — |
+| 03 | 2 | web-router | Web | 40–85 | 3–5 | 1 vue-router | Low | Register Router, verify route navigation and unknown-path fallback. | done | [#3](https://github.com/adiselav/fiscaldesk/pull/3) |
 | 04 | 2 | web-state | Web | 45–95 | 3–5 | 1 pinia | Low | Pinia holds account and year filters. Changing and resetting them is isolated between store instances. | planned | — |
 | 05 | 3 | firestore-access | API | 65–125 | 3–5 | 1 firebase-admin | Low | Admin connects to isolated test storage. Missing configuration fails closed. Rules reject direct browser reads and writes. | planned | — |
 | 06 | 4 | api-read | API | 210–280 | 6–9 | 0 | High | GET lists and details for both entities. One owner/account/year filter serves history and the separate annual summary. Check foreign IDs, year edges, separate currencies and safe sums. | planned | — |
@@ -70,8 +70,8 @@ Stages 1–9 follow the [assignment](https://mihai-gheorghe.gitbook.io/tic/evalu
 
 | Slug | Description | Found in |
 | --- | --- | --- |
-| web-router | Task 03 adds Vue Router navigation and unknown-path fallback. | web-foundation |
-| web-state | Task 04 adds shared account and year filters with Pinia. | web-foundation |
+| web-state | Task 04 adds shared account and year filters with Pinia. | web-foundation, web-router |
+| deployment | Task 20 verifies production deep links and SPA fallback outside the API boundary. | web-router |
 | fiscal-research | D212 guidance, annual estimates and CASS analysis only after separate verification of relevant official ANAF sources by year | Product brief |
 | currency-conversion | Verify source, rate date and rounding before converting currencies | Product brief |
 | data-tools | Consider CSV import, PDF export and charts as separate future tasks | Product brief |
