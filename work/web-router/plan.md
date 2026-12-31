@@ -1,7 +1,7 @@
 ---
 task: web-router
 artifact: plan
-version: 1
+version: 2
 scope_version: 1
 answers_critique_round: 0
 ---
@@ -16,7 +16,7 @@ Exercise real links with isolated memory history and verify browser history and 
 
 ## Context
 
-- Confirmed [scope v1](scope.md) at `827154b` is the only change from main. Task 03 stays on web-router (GIT-1, GIT-2).
+- Confirmed [scope v1](scope.md) at `827154b` and plan v1 at `f0d15f6` are the only changes from main before this revision. Task 03 stays on web-router (GIT-1, GIT-2).
 - `web/index.html` already sets Romanian, the viewport and an absolute entry URL. `main.js` mounts App directly.
 - `App.vue` owns the card styles, FiscalDesk heading, status ref, mount check, strict response validation and guarded retry.
 - Architecture D2 and FE-2 keep the Vite proxy ahead of SPA fallback. Express logs method and status only.
@@ -56,6 +56,7 @@ export const routes = [
 3. In main.js use `createRouter({ history: createWebHistory(), routes })` and `createApp(App).use(router).mount('#app')`.
    Keep browser history creation out of the route module. Replace the fixed h1 in App's main with RouterView (FE-1).
 4. Adapt the existing test helper as below and add direct initial route and recovery cases alongside the views.
+   Check the three initial headings, fallback recovery and retained health cases with npm --prefix web test before adding navigation.
 
 ### Step 2. Add navigation and protect connection continuity (R1, R3–R5, R7)
 
@@ -66,7 +67,7 @@ export const routes = [
 3. Below the outlet keep the same visible `role="status"` paragraph and failure-only button, separated with modest spacing and smaller readable text.
    Preserve App's Composition API script, synchronous pending transition, fixed messages and exact HTTP 200/body checks.
    Keep App unkeyed and avoid route watchers and view fetches. Add click, active-link and continuity assertions.
-4. Run the combined checks below. Keep API URLs exclusively in HTTP requests, outside navigation. Leave Express and Vite untouched.
+4. Run the combined checks below after the shell and test changes. Keep API URLs exclusively in HTTP requests, outside navigation. Never use RouterLink or router.push for /api paths. Leave Express and Vite untouched.
 
 ## Interfaces and data
 
@@ -93,10 +94,12 @@ async function render(path = '/') {
 
 Stub responses before rendering. Await link clicks and flushPromises before checking currentRoute.value.fullPath and DOM.
 Retain per-test unmount, global restoration and mock reset. Use deferred responses for intermediate states.
+Reuse expectState and Promise.withResolvers(). Compare the status element by identity across transitions.
+Scope current-link assertions to nav and check aria-current="page" on exactly the matching anchor.
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `web/test/App.test.js` | Start at each known path, verify one matching heading, nav labels and hrefs. Click both ways, check path, About purpose and both limitations, sole current link and one successful fetch throughout. | R1, R2, R4, R5, R7 | new |
+| T1 | `web/test/App.test.js` | Start at each known path, verify one matching heading, nav labels and hrefs. Click both ways, check path, About purpose and both limitations, sole current link and a visible success message and one relative health call throughout. | R1, R2, R4, R5, R7 | new |
 | T2 | `web/test/App.test.js` | Start at /necunoscut/a, assert unchanged path, exact heading, no current nav link. Click the view's Acasă link outside nav and verify /, heading, active link and one request. | R3–R5, R7 | new |
 | T3 | `web/test/App.test.js` | Start on fallback with pending fetch, recover Home, reject, navigate to About. Same status DOM node, one call, retry only on failure. Retry there, navigate while pending, resolve success, two relative calls total and no button. | R3, R5, R7 | new |
 | T4 | `web/test/App.test.js` | Retain exact success, network, invalid status/body, private detail suppression, double-click exclusion, repeated failure and recovery assertions. | R5, R7 | existing |
@@ -119,12 +122,15 @@ Use http://localhost:5173 with browser Network logging preserved. Count requests
 - M1 (R1–R3, R5) Open and refresh /, /despre and /necunoscut/a directly. Verify each URL and heading, About text or recovery as applicable, one document and one automatic health GET per load.
 - M2 (R1, R3–R5) At 360 and 1366 CSS px check all pages for clipping and horizontal scroll. Tab through links, check visible focus and activate with Enter. Recover Home, visit About, use Back then Forward. Check URL, heading, visual and accessible current state at each stop, persistent status and no new document or health request.
 - M3 (R5) Stop Express, reload About, navigate Home after failure and confirm retry persists. Restart Express and activate retry once. Expect one extra GET, no pending button and success retained across navigation.
-- M4 (R6) Open both probe URLs in the browser and inspect status, JSON content type and body. Repeat with the commands below. Expect Express GET 200 and GET 404 logs, exact health JSON and NOT_FOUND with “Resursa nu a fost găsită.” even for HTML clients. T5 verifies the exact forwarded query, which health does not echo.
+- M4 (R6) Open both probe URLs in the browser and inspect status, JSON content type and body. Repeat with the commands below. Expect Express GET 200 and GET 404 logs, exact health JSON and NOT_FOUND with “Resursa nu a fost găsită.” even for HTML clients. T5 verifies the rewrite result including the query, which health does not echo.
 
 ```bash
 curl -i 'http://localhost:5173/api/health?q=%2Fapi&x=1&x=2'
 curl -i -H 'Accept: text/html' http://localhost:5173/api/missing
 ```
+
+- M5 (R3, R6) Open /apix/health in a fresh tab. Expect the missing page at the same address and only the normal health check in Express.
+  Compare with /api/missing in M4, which must return JSON without booting Vue or initiating a health check.
 
 ## Placeholders and tech debt
 
@@ -134,9 +140,11 @@ curl -i -H 'Accept: text/html' http://localhost:5173/api/missing
 
 ## Size
 
-- Estimate additions plus deletions against main across both steps. Manifest 3, router 12, three views 25 combined, entry 8 and App 42 total about 90/300 production lines in 7/10 files. Separate views keep each page independently editable.
+- Count additions plus deletions against main across both steps. Manifest 3, router 12, three views 25 combined, entry 8 and App 42 total about 90/300 production lines in 7/10 files. Separate views keep each page independently editable.
+- Step 1 reserves 58 lines in seven production files, including 10 in App. Step 2 adds 32 more in App only.
+  The three separate views account for the difference from the preliminary scope estimate. Headroom is 210 lines and three files.
 - Runtime dependencies 1/1. Tests, documentation and generated lockfile excluded from production counts. Plan limit 200 lines.
-- Check `git diff --numstat main -- web/package.json web/src` after staging all production files and inspect the manifest delta. Split before exceeding any limit.
+- Check `git diff --numstat main` after staging all production files and count all production paths once. Inspect git diff main -- web/package.json for the single direct addition. Split before exceeding any limit.
 
 ## Risks
 
@@ -144,3 +152,8 @@ curl -i -H 'Accept: text/html' http://localhost:5173/api/missing
 - Remounting the shell could silently repeat requests. T1–T3 check counts through success, failure and pending navigation.
 - A client fallback could mask API errors if API links used routing. Keep relative Fetch and verify the live boundary with M4.
 - Keep the 20-task roadmap intact. Shared filters belong to web-state (04). No Pinia, Firebase, authentication, CRUD or audit fixes here.
+
+## Changes since the previous version
+
+- Planning request against confirmed scope v1, with no critique round. Retain the design and clarify the two increments and cumulative budget.
+- Strengthen status and current-link assertions and pair the API 404 probe with a similar non-API path to detect prefix mistakes.
