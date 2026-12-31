@@ -1,18 +1,18 @@
 ---
 task: web-router
 artifact: test-report
-round: 1
-tested_commit: ddee5dd
+round: 2
+tested_commit: 9f11109
 verdict: pass
 ---
 
-# Test report: web-router, round 1
+# Test report: web-router, round 2
 
 ## Environment
 
 - Ubuntu 24.04.5 LTS on WSL2, Node 24.24.0 via nvm use, npm 11.21.3. Local Express on 3000 and Vite on 5173. Playwright drove headless Chromium 148.0.7778.96 on Windows. No storage, credentials or external application services.
 - Started clean on web-router. Confirmed scope v1, approved plan v2 (critique round 1), completed development and approved review round 1. The last implementation commit was 4370b4e. Only workflow records followed. `git diff c901df6 HEAD -- . ':!work'` was empty at the tested commit.
-- Prior development and review results supplied context only. All results below come from this round. Each suite, lint and build ran once after clean installation.
+- Round 1 passed at ddee5dd. Its report is preserved in Git at 9f11109. Previous development, review and testing observations served only as context for this requested independent round. All results below come from this round. Each suite, lint and build ran once after clean installation.
 
 ## Automated tests
 
@@ -48,14 +48,16 @@ Browser request logging tracked documents and Fetch separately from deliberate H
 
 | ID | Action | Expected | Actual | Result |
 | --- | --- | --- | --- | --- |
-| M1 | Open then reload /, /despre and /necunoscut/a on 5173 | Matching heading and retained URL, one document and health GET per load | Six documents, six GET /api/health, visible success throughout completed loads. Headings were FiscalDesk, Despre FiscalDesk and Pagina nu a fost găsită. About explained investment tracking, annual currency totals and ANAF D212 preparation in Romanian and excluded filing and final tax determination. | pass |
-| M2a | At 360 and 1366 CSS px, Tab through navigation and recovery, use Enter to recover and visit Despre, then Shift+Tab and Enter to return after history checks | Accessible links, visible focus, correct selection and no horizontal clipping | Navigare principală exposed Acasă and Despre as links. Focus had a solid 3 px blue outline. Only the matching nav link had aria-current=page, weight 700 and underline. Neither was current on a miss. All links fit and document scroll widths equalled 360 and 1366 on all views. | pass |
+| M1 | Open then reload /, /despre and /necunoscut/a on 5173 | Matching heading and retained URL, one document and health GET per load | Six documents, six GET /api/health, Express logged 200 on entry and 304 on revalidation, visible success throughout completed loads. Headings were FiscalDesk, Despre FiscalDesk and Pagina nu a fost găsită. About explained investment tracking, annual currency totals and ANAF D212 preparation in Romanian and excluded filing and final tax determination. | pass |
+| M2a | At 360 and 1366 CSS px, Tab through navigation and recovery, use Enter to recover and visit Despre, then Shift+Tab and Enter to return after history checks | Accessible links, visible focus, correct selection and no horizontal clipping | Navigare principală exposed Acasă and Despre as links. Focus had a solid 3 px blue outline. Only the matching nav link had aria-current=page, weight 700 and underline. Neither was current on a miss. All main elements fit within the horizontal viewport and document scroll widths equalled 360 and 1366 on all views. | pass |
 | M2b | From /necunoscut/a recover to / and visit /despre, then Back twice and Forward twice at both widths | Restore the original miss and both known views without reload or refetch | Back reached / then /necunoscut/a. Forward reached / then /despre. URL, heading and selection matched each step. Same visible success node and only the initial document and health GET per traversal. Independently confirms the optional critique suggestion. | pass |
 | M3 | Stop Express, reload About, follow Acasă, restart Express, click Reîncearcă once, briefly hold and release the real request, revisit About | Safe failure persists, no retry while pending, one extra GET restores success | Vite logged ECONNREFUSED. The UI showed “Conexiunea nu a putut fi verificată.” and retry on both pages. One retry showed “Se verifică conexiunea…” without a button, then “Conexiunea funcționează.” persisted on About without retry. | pass |
 | M4 | Open /api/health?q=%2Fapi&x=1&x=2 and /api/missing in Chromium and curl, requesting text/html on the curl miss | Express JSON 200 and 404 without Vue | Both pairs logged GET 200 and GET 404. application/json returned exactly `{"status":"ok"}` and NOT_FOUND with “Resursa nu a fost găsită.” respectively. No app root or automatic Fetch. T5 verifies query preservation because health does not echo it. | pass |
 | M5 | Open /apix/health in a fresh tab | SPA fallback outside the API boundary | Original address and missing heading, only the automatic health GET reached Express. | pass |
 | E1 | Open /lipsa?x=1#test | Preserve simple miss, query and fragment | Full address retained with missing heading and Acasă recovery. | pass |
 | E2 | Compare direct /health and /api/health on 3000 with /api/health and /api/api/health on 5173 | Strip exactly one prefix | Both pairs returned health 200 then JSON NOT_FOUND 404 in the listed order. | pass |
+
+M3 ran in two parts. The first run verified failure after reload and navigation. A Windows TCP probe incorrectly signalled readiness while Express was still down. The premature retry reached Vite, which logged another connection refusal, and the success wait timed out. For the recovery check a fresh About load with Express down produced one failed GET. After navigating Home, we restarted Express and confirmed the WSL listener with ss. Playwright briefly paused the real request without substituting a response. The log showed one document and two health GETs including retry, with GET 200 on the restarted server. The first E2 curl loop produced invalid URLs before sending requests. Explicit URLs yielded the recorded results.
 
 Both temporary servers stopped and neither port had a listener afterward. Browser contexts closed. No persistent test data. Authentication and stored writes do not apply to these public routes. Production deep links remain for deployment.
 
@@ -69,7 +71,7 @@ Both temporary servers stopped and neither port had a listener afterward. Browse
 
 | Description | Severity |
 | --- | --- |
-| Existing KI-web-foundation-1 and TD-web-foundation-1 remain open. Web ci again warned about deprecated glob 13.0.7 and four moderate vulnerabilities. Prior records identify the test toolchain. No fixes applied or new issues found. | Minor (review F1), moderate (npm) |
+| Existing KI-web-foundation-1 and TD-web-foundation-1 remain open. Web ci again warned about deprecated glob 13.0.7 and four moderate vulnerabilities. Prior records identify the test toolchain. No fixes applied. No new issues or task debt found. | Minor (review F1), moderate (npm) |
 
 ## Decision
 
