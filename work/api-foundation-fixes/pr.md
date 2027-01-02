@@ -4,7 +4,7 @@ artifact: pr
 branch: api-foundation-fixes
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/adiselav/fiscaldesk/pull/6
 ---
 
 # fix(api-foundation-fixes): return specific JSON 415 errors and isolate offline Firestore tests
