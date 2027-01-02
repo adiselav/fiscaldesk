@@ -29,6 +29,14 @@ Stages 1–9 follow the [assignment](https://mihai-gheorghe.gitbook.io/tic/evalu
 | 19 | B | document-upload | Web | 110–190 | 3–6 | 0 | Medium | Use authenticated API to submit, retrieve and remove a fictional PDF. Test invalid selection, retry, deletion conflict and user switch. No public download links. | planned | — |
 | 20 | B | deployment | Operations | 70–165 | 3–7 | 0 | Medium | Deploy existing builds and API with Firestore, rules, indexes and private server configuration. Verify HTTPS, prefix rewrite, deep links, two-user CRUD, paging and private attachment access in production. No app source changes. | planned | — |
 
+## Corrective increments
+
+These corrections are separate from the 20 approved tasks. Task 06 (`api-read`) remains next.
+
+| Slug | Correction | Status | PR |
+| --- | --- | --- | --- |
+| api-foundation-fixes | Distinguish two JSON parser failures with HTTP 415 (01) and isolate inherited proxies in offline Firestore tests (05). [Regression results](../work/done/api-foundation-fixes/test-report.md) | done | [#6](https://github.com/adiselav/fiscaldesk/pull/6) |
+
 ## Scope boundaries and checks
 
 - Every task follows the [eight skills](../.agents/README.md) in separate conversations, one branch and PR, Conventional Commits 1.0.0, student-confirmed scope and personal merge without squash. The student reads the plan, critique and review. Keep documentation current through task-doc-updates and archive records in work/done/. Preserve at least one identifiable commit per mandatory stage and genuine GitHub pushes on at least five distinct days.
