@@ -49,7 +49,9 @@ Fictional example: a 100 EUR sale, 80 EUR purchase and 5 EUR dividend produce th
 
 ### Public health check (api-foundation)
 
-Express registers a completion logger, parses JSON up to 100 KiB and answers public `GET /health` with 200 and `{"status":"ok"}`. Parsing failures (400 or 413) take precedence over routing. The default router is empty, so unmatched requests including direct `GET /api/health` reach the 404 handler. Before headers are sent, unexpected errors return 500. All four errors use fixed codes and Romanian messages.
+Express registers a completion logger, parses JSON up to 100 KiB and answers public `GET /health` with 200 and `{"status":"ok"}`. Parsing failures (400, 413 or 415) take precedence over routing. The default router is empty, so unmatched requests including direct `GET /api/health` reach the 404 handler. Before headers are sent, unexpected errors return 500. All errors use fixed codes and Romanian messages.
+
+For JSON requests, numeric status 415 paired with `charset.unsupported` returns `UNSUPPORTED_CHARSET` and "Setul de caractere al cererii nu este acceptat." With `encoding.unsupported` it returns `UNSUPPORTED_CONTENT_ENCODING` and "Codificarea conținutului cererii nu este acceptată." Neither failure enters a route. The completion logger records only method and status once per response (api-foundation-fixes).
 
 ### Public navigation (web-router)
 
@@ -84,6 +86,8 @@ Each setter changes only its own field. Invalid calls silently preserve both val
 3. Trusted API callbacks finish their work inside the wrapper and return results without exposing the client. Initialization failures, synchronous throws and asynchronous rejections yield `FIRESTORE_UNAVAILABLE` with “Serviciul de stocare nu este disponibil.” No SDK cause or payload reaches the caller. No HTTP route invokes storage yet.
 
 The [integration tests](../api/integration/) verify actual SDK rejection on local refusal and exercise unprivileged clients separately because Admin bypasses rules. Only the running test child removes `FIREBASE_EMULATOR_HUB` to avoid discovery outside the explicit endpoint.
+
+The [offline helper](../api/integration/support.js) snapshots the environment before clearing the six inherited proxy variables. Tests can then inject each proxy individually. Success, synchronous throws and asynchronous rejections all restore absent, empty and populated values, both stream writers and the socket hook. Production validation still rejects each nonempty proxy on first use and cached calls (api-foundation-fixes).
 
 Real Cloud Firestore integration remains outstanding. Live access requires explicit project selection, TLS, least-privilege backend credentials, deployed restrictive rules, indexes and two-user verification. Exclude emulator settings, synthetic identities and automatic fallback. Billing requires prior approval.
 
@@ -121,6 +125,8 @@ Rows with test links describe implemented behavior. Other decisions are proposed
 | D8 | Use reported gross totals and fees for cash records | Unit-level lots support performance analysis but require matching and precision rules | transactions-api |
 | D15 | One store per Pinia instance shares filters across views while isolating apps and tests | A module-level singleton avoids a dependency but shares mutable state across apps | [web-state](../web/test/filters.test.js) |
 | D16 | Validate the emulator target on every call and own a dedicated Admin app to prevent accidental reuse or redirection | Ambient apps simplify setup but can point elsewhere. Explicit isolation requires a separate implementation for live access | [firestore-access](../api/test/firestore.test.js) |
+| D17 | Match both parser type and numeric 415 so callers can correct the charset or content encoding | Matching either field alone could misclassify unrelated exceptions that should return a safe 500 | [api-foundation-fixes](../api/test/app.test.js) |
+| D18 | Clear inherited proxies inside each offline callback fixture so unrelated configuration errors cannot mask the result | Shell cleanup alone leaves direct test runs dependent on the caller's environment | [api-foundation-fixes](../api/test/firestore.test.js) |
 | D9 | The API will use the shared filters for lists and summaries. The API groups all matching records independently of pages | Persisted aggregates may scale better but require synchronization. Initial volume must be small | api-read |
 | D10 | Start with ordinary API reads and restrictive Firestore rules | Direct listeners improve freshness but introduce a second authorization surface | Deferred reserve |
 | D11 | Keep one private PDF per transaction via Admin and existing Fetch | Multiple files and direct browser uploads require additional lifecycle and access rules. The API must cap request size | private-storage |

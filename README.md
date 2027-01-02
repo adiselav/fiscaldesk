@@ -79,8 +79,17 @@ The Vite development proxy always targets port 3000. On port 5173, `/api/missing
 | --- | --- | --- |
 | 400 | `INVALID_JSON` | Invalid JSON body |
 | 413 | `PAYLOAD_TOO_LARGE` | JSON body exceeds 100 KiB |
+| 415 | `UNSUPPORTED_CHARSET` | Unsupported JSON charset, such as `iso-8859-1`. Send UTF-8. |
+| 415 | `UNSUPPORTED_CONTENT_ENCODING` | Unsupported `Content-Encoding`, such as `x-marker`. Send uncompressed JSON or use gzip. |
 | 404 | `NOT_FOUND` | No matching route |
 | 500 | `INTERNAL_ERROR` | Unexpected failure before headers are sent |
+
+To verify both 415 responses, send these requests in order. Express rejects each body before route lookup and logs only `POST 415`. A valid body on the same path reaches the 404 handler. The 100 KiB limit applies after decompression.
+
+```bash
+curl -i -H 'Content-Type: application/json; charset=iso-8859-1' -d '{}' http://localhost:3000/missing
+curl -i -H 'Content-Type: application/json' -H 'Content-Encoding: x-marker' -d '{}' http://localhost:3000/missing
+```
 
 ## Test
 
@@ -93,6 +102,10 @@ npm --prefix web run build
 ```
 
 The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. Vitest runs the component, routing, proxy, startup and filter tests once. The Bucharest timezone lets the year rollover tests distinguish local midnight from UTC. Vite writes the production build to `web/dist/`. The development proxy is separate from the build. The API has no build step.
+
+The ordinary API suite needs no emulator or proxy cleanup. Offline Firestore tests temporarily clear `HTTP_PROXY`, `HTTPS_PROXY`, `GRPC_PROXY` and their lowercase forms. Keep the separate emulator setup below for integration tests.
+
+The [corrective regression report](work/done/api-foundation-fixes/test-report.md) records 21/21 API tests in each environment (all six variables unset or inherited together), 50/50 web tests and 7/7 exploratory checks. Both linters reported zero warnings and errors. The web build passed. See [known issues](docs/KNOWN_ISSUES.md) for install warnings.
 
 See the [API](work/done/api-foundation/test-report.md), [connection](work/done/web-foundation/test-report.md), [navigation](work/done/web-router/test-report.md) and [shared filter](work/done/web-state/test-report.md) reports for manual checks and [technical debt](docs/TECH_DEBT.md) for web test dependency warnings.
 

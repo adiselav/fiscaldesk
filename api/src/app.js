@@ -8,6 +8,15 @@ const errors = {
   500: { code: "INTERNAL_ERROR", message: "A apărut o eroare internă." }
 }
 
+const unsupportedCharset = {
+  code: "UNSUPPORTED_CHARSET",
+  message: "Setul de caractere al cererii nu este acceptat."
+}
+const unsupportedContentEncoding = {
+  code: "UNSUPPORTED_CONTENT_ENCODING",
+  message: "Codificarea conținutului cererii nu este acceptată."
+}
+
 function sendError(res, status) {
   return res.status(status).json(errors[status])
 }
@@ -34,6 +43,12 @@ export function createApp({ log = console.log, router = express.Router() } = {})
     }
     if (error.type === "entity.too.large" && error.status === 413) {
       return sendError(res, 413)
+    }
+    if (error.status === 415 && error.type === "charset.unsupported") {
+      return res.status(415).json(unsupportedCharset)
+    }
+    if (error.status === 415 && error.type === "encoding.unsupported") {
+      return res.status(415).json(unsupportedContentEncoding)
     }
     return sendError(res, 500)
   })

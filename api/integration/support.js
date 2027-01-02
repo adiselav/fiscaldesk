@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { Socket } from "node:net"
 import process from "node:process"
 
+const proxyKeys = ["grpc_proxy", "https_proxy", "http_proxy"].flatMap(name => [name, name.toUpperCase()])
+
 export const settings = {
   GCLOUD_PROJECT: "demo-fiscaldesk",
   FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080"
@@ -46,6 +48,7 @@ export async function offline(run) {
   const err = process.stderr.write
   process.stdout.write = process.stderr.write = () => { writes++; return true }
   try {
+    for (const key of proxyKeys) delete process.env[key]
     await run()
   } finally {
     process.stdout.write = out
@@ -66,9 +69,14 @@ export function checkUnavailable(error) {
 
 export async function checkInvalid(withFirestore, changes) {
   await offline(async () => {
+    for (const key of proxyKeys) assert.ok(!Object.hasOwn(process.env, key))
     for (const [key, value] of Object.entries(changes)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
+    }
+    for (const key of proxyKeys) {
+      assert.equal(Object.hasOwn(process.env, key), changes[key] !== undefined)
+      assert.ok(process.env[key] === changes[key])
     }
     let entries = 0
     await assert.rejects(withFirestore(() => entries++), error => {
@@ -82,10 +90,10 @@ export async function checkInvalid(withFirestore, changes) {
 }
 
 export async function checkProxies(withFirestore) {
-  const names = ["grpc_proxy", "https_proxy", "http_proxy", "no_proxy", "no_grpc_proxy"]
+  const names = ["no_proxy", "no_grpc_proxy"]
   const keys = names.flatMap(name => [name, name.toUpperCase()])
   const clean = Object.fromEntries(keys.map(key => [key, undefined]))
-  for (const key of keys.slice(0, 6)) {
+  for (const key of proxyKeys) {
     await checkInvalid(withFirestore, {
       ...settings, ...clean, [key]: "http://marker:secret@proxy.invalid:3128"
     })
