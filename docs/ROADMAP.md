@@ -12,7 +12,7 @@ Stages 1–9 follow the [assignment](https://mihai-gheorghe.gitbook.io/tic/evalu
 | 02 | 2 | web-foundation | Web | 115–205 | 6–9 | 1 vue | Medium | Minimal JS create-vue build, Vitest render and relative /api/health from Vite 5173 reach existing Express 3000 as /health. No API edits. | done | [#2](https://github.com/adiselav/fiscaldesk/pull/2) |
 | 03 | 2 | web-router | Web | 40–85 | 3–5 | 1 vue-router | Low | Register Router, verify route navigation and unknown-path fallback. | done | [#3](https://github.com/adiselav/fiscaldesk/pull/3) |
 | 04 | 2 | web-state | Web | 45–95 | 3–5 | 1 pinia | Low | Pinia holds account and year filters. Changing and resetting them is isolated between store instances. | done | [#4](https://github.com/adiselav/fiscaldesk/pull/4) |
-| 05 | 3 | firestore-access | API | 65–125 | 3–5 | 1 firebase-admin | Low | Admin connects to isolated test storage. Missing configuration fails closed. Rules reject direct browser reads and writes. | planned | — |
+| 05 | 3 | firestore-access | API | 65–125 | 3–5 | 1 firebase-admin | Low | Admin connects to isolated test storage. Missing configuration fails closed. Rules reject direct browser reads and writes. | done | [#5](https://github.com/adiselav/fiscaldesk/pull/5) |
 | 06 | 4 | api-read | API | 210–280 | 6–9 | 0 | High | GET lists and details for both entities. One owner/account/year filter serves history and the separate annual summary. Check foreign IDs, year edges, separate currencies and safe sums. | planned | — |
 | 07 | 4 | responsive-lists | Web | 220–290 | 7–10 | 0 | High | Reuse a Fetch client, filters and list states for accounts and transactions. A compact dashboard table displays API totals on phone and desktop. Test empty, error and filter changes. | planned | — |
 | 08 | 5 | seed-demo | API | 85–145 | 2–4 | 0 | Low | Repeatably seed two fictional owners, linked accounts, year boundaries, tied dates and currencies. Refuse non-test targets. | planned | — |
@@ -71,13 +71,17 @@ Stages 1–9 follow the [assignment](https://mihai-gheorghe.gitbook.io/tic/evalu
 | Slug | Description | Found in |
 | --- | --- | --- |
 | web-state | Task 04 delivered shared account and year filters with Pinia. | web-foundation, web-router |
-| api-read | Task 06 validates query filters and account ownership on the server. | web-state |
+| api-read | Task 06 scopes reads by owner and validates query filters and account ownership on the server. | web-state, firestore-access |
+| seed-demo | Task 08 supplies isolated synthetic fixtures for scoped reads. | firestore-access |
+| api-identity | Task 09 verifies ownership using Firebase ID tokens. | firestore-access |
 | responsive-lists | Task 07 adds controls and uses the shared selection for history and annual totals. | web-state |
 | web-auth | Task 10 clears private state on sign-out or identity change. | web-state |
-| deployment | Task 20 verifies production deep links and SPA fallback outside the API boundary. | web-router |
+| deployment | Task 20 verifies production deep links, SPA fallback, live Firestore configuration and deployed rules. | web-router, firestore-access |
 | fiscal-research | D212 guidance, annual estimates and CASS analysis only after separate verification of relevant official ANAF sources by year | Product brief |
 | currency-conversion | Verify source, rate date and rounding before converting currencies | Product brief |
 | data-tools | Consider CSV import, PDF export and charts as separate future tasks | Product brief |
+
+**Real Cloud Firestore integration remains unassigned.** Task 05 verified only the emulator. Discuss a separate backend change with the student after task 09 and before the core assessment following task 15. Task 20 covers configuration and verification only. The [approved plan](../work/done/firestore-access/plan.md#risks) records this gap.
 
 Outside v1: ANAF submission, SPV, broker APIs, official XML, full tax calculations, tax advice and automated market prices.
 
