@@ -4,7 +4,7 @@ artifact: pr
 branch: firestore-access
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/adiselav/fiscaldesk/pull/5
 ---
 
 # feat(firestore-access): isolate Firebase Admin access to the Firestore emulator
