@@ -1,5 +1,6 @@
 import process from "node:process"
 
+const appName = "fiscaldesk-emulator"
 const projectId = "demo-fiscaldesk"
 const host = "127.0.0.1:8080"
 const proxies = ["grpc_proxy", "https_proxy", "http_proxy"]
@@ -23,14 +24,18 @@ function unavailable() {
 }
 
 async function initialize() {
-  const [{ initializeApp }, { getFirestore }] = await Promise.all([
+  const [{ getApps, initializeApp }, { getFirestore }] = await Promise.all([
     import("firebase-admin/app"),
     import("firebase-admin/firestore")
   ]).catch(() => { throw unavailable() })
 
   validateConfiguration()
   try {
-    app ??= initializeApp({ projectId }, "fiscaldesk-emulator")
+    if (!app) {
+      // Admin can return a foreign app when the name and options match.
+      if (getApps().some(existing => existing.name === appName)) throw unavailable()
+      app = initializeApp({ projectId }, appName)
+    }
     const db = getFirestore(app)
     db.settings({ host, ssl: false })
     return db

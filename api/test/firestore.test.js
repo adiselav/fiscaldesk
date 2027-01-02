@@ -69,3 +69,38 @@ test("T3a cold proxy rejection and T3 independent operation failures", async () 
     await closeAdmin()
   }
 })
+
+test("F1 rejects a matching foreign Admin app and retries after owner cleanup", async () => {
+  await offline(async () => {
+    Object.assign(process.env, settings)
+    const { withFirestore } = await import("../src/firestore.js?collision")
+    const { initializeApp, getApp, deleteApp } = await import("firebase-admin/app")
+    const { getFirestore } = await import("firebase-admin/firestore")
+    const name = "fiscaldesk-emulator"
+    const foreign = initializeApp({ projectId: settings.GCLOUD_PROJECT }, name)
+    const client = getFirestore(foreign)
+    try {
+      let entries = 0
+      await assert.rejects(withFirestore(() => entries++), checkUnavailable)
+      assert.equal(entries, 0)
+      assert.ok(getApp(name) === foreign)
+      assert.ok(getFirestore(foreign) === client)
+      client.settings({ ignoreUndefinedProperties: true })
+    } finally {
+      try {
+        await client.terminate()
+      } finally {
+        await deleteApp(foreign)
+      }
+    }
+
+    try {
+      await withFirestore(() => {})
+      const owned = getFirestore(getApp(name))
+      assert.ok(owned !== client)
+      assert.equal(await withFirestore(db => db === owned), true)
+    } finally {
+      await closeAdmin()
+    }
+  })
+})
