@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Vue 3 client checks the public Express endpoint through Vite during development. Identity, persistence and investment features are planned. A Romanian investor will record transactions against accounts and inspect annual totals. The dashboard will organize records for later D212 preparation. It will make no tax determination.
+The Vue 3 client checks the public Express endpoint through Vite during development. The API supports isolated Firestore emulator operations. Live persistence, identity and investment features are planned. A Romanian investor will record transactions against accounts and inspect annual totals. The dashboard will organize records for later D212 preparation. It will make no tax determination.
 
 ## Components
 
@@ -14,12 +14,13 @@ The Vue 3 client checks the public Express endpoint through Vite during developm
 | Development proxy | [vite.config.js](../web/vite.config.js) | Keep browser requests on the Vite origin and forward API traffic to Express (web-foundation) |
 | API startup | [server.js](../api/src/server.js) | Validate PORT and start the listener only on direct execution or explicit startup so imports open no sockets (api-foundation) |
 | HTTP API | [app.js](../api/src/app.js) | Create an Express 5 app with an injectable router and logger for isolated HTTP tests (api-foundation) |
-| Data | Cloud Firestore | Two collections accessed by Firebase Admin in the API |
+| Storage | [firestore.js](../api/src/firestore.js) | Load Firebase Admin 14.7.0 and Firestore 9.4.1 on demand so public startup needs no database (firestore-access) |
+| Local database | [firebase.json](../firebase.json), [firestore.rules](../firestore.rules) | Restrict the emulator to loopback and deny direct client access recursively with rules v2 to isolate synthetic data (firestore-access) |
 | Identity | Firebase Authentication | Email/password registration, sign-in, sign-out and ID tokens |
 
 ## Data model
 
-The health check stores no data (api-foundation). Public navigation adds no stored records (web-router). The following model is planned.
+The health check stores no data (api-foundation). Public navigation adds no stored records (web-router). The emulator tests remove their synthetic documents and introduce no domain schema (firestore-access). The following model is planned.
 
 Each path ends in a Firestore document ID. The API returns that ID as `id`. It never accepts a client-selected owner, creation time or account name snapshot. Both collections use server timestamps for `createdAt` and immutable `userId` from the verified token.
 
@@ -76,6 +77,16 @@ Each setter changes only its own field. Invalid calls silently preserve both val
 
 [Navigation and connection retries](../web/test/main.test.js) preserve the selection. Filter actions make no requests. A separate Pinia instance or a full reload starts with fresh defaults because the app keeps both fields in memory only. Controls and results are planned for responsive-lists (07).
 
+### Local storage operations (firestore-access)
+
+1. `withFirestore(operation)` checks the exact [demo settings](../README.md#firestore-emulator) before lazy imports, after imports and before callback dispatch, including cached use. It rejects proxy settings to prevent redirection (C1). Invalid configuration yields `FIRESTORE_CONFIG` with “Configurarea Firestore este invalidă.”
+2. Concurrent calls share initialization. The module creates its own `fiscaldesk-emulator` app and pins the default database to `127.0.0.1:8080` with SSL off. It rejects any pre-existing app with that name before client access (F1). Failed initialization clears the promise for retry while retaining any app the module created.
+3. Trusted API callbacks finish their work inside the wrapper and return results without exposing the client. Initialization failures, synchronous throws and asynchronous rejections yield `FIRESTORE_UNAVAILABLE` with “Serviciul de stocare nu este disponibil.” No SDK cause or payload reaches the caller. No HTTP route invokes storage yet.
+
+The [integration tests](../api/integration/) verify actual SDK rejection on local refusal and exercise unprivileged clients separately because Admin bypasses rules. Only the running test child removes `FIREBASE_EMULATOR_HUB` to avoid discovery outside the explicit endpoint.
+
+Real Cloud Firestore integration remains outstanding. Live access requires explicit project selection, TLS, least-privilege backend credentials, deployed restrictive rules, indexes and two-user verification. Exclude emulator settings, synthetic identities and automatic fallback. Billing requires prior approval.
+
 ### Planned investment requests
 
 1. After sign-in, wait for the authentication state before opening protected routes. Send the Firebase ID token as a bearer token. Clear private Pinia state on sign-out or identity change and discard late responses for the previous user.
@@ -109,6 +120,7 @@ Rows with test links describe implemented behavior. Other decisions are proposed
 | D7 | Integer amounts and explicit scales avoid binary rounding | A decimal library supports more precision but adds a dependency. Unsupported currencies must be rejected | transactions-api |
 | D8 | Use reported gross totals and fees for cash records | Unit-level lots support performance analysis but require matching and precision rules | transactions-api |
 | D15 | One store per Pinia instance shares filters across views while isolating apps and tests | A module-level singleton avoids a dependency but shares mutable state across apps | [web-state](../web/test/filters.test.js) |
+| D16 | Validate the emulator target on every call and own a dedicated Admin app to prevent accidental reuse or redirection | Ambient apps simplify setup but can point elsewhere. Explicit isolation requires a separate implementation for live access | [firestore-access](../api/test/firestore.test.js) |
 | D9 | The API will use the shared filters for lists and summaries. The API groups all matching records independently of pages | Persisted aggregates may scale better but require synchronization. Initial volume must be small | api-read |
 | D10 | Start with ordinary API reads and restrictive Firestore rules | Direct listeners improve freshness but introduce a second authorization surface | Deferred reserve |
 | D11 | Keep one private PDF per transaction via Admin and existing Fetch | Multiple files and direct browser uploads require additional lifecycle and access rules. The API must cap request size | private-storage |
