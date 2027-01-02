@@ -49,7 +49,7 @@ test("T2–T3 ambient configuration never supplies or repairs required values", 
 
 test("T3a cold proxy rejection and T3 independent operation failures", async () => {
   const { withFirestore } = await import("../src/firestore.js")
-  await checkProxies(withFirestore)
+  await checkSingleProxies(withFirestore)
   try {
     for (const asynchronous of [false, true]) {
       await offline(async () => {
@@ -188,3 +188,15 @@ test("offline restores proxy presence, values and guards on every exit", async (
     }
   }
 })
+
+async function checkSingleProxies(withFirestore) {
+  const observed = []
+  await checkProxies(operation => {
+    for (const [key, value] of Object.entries(settings)) assert.ok(process.env[key] === value)
+    const keys = proxyKeys.filter(key => process.env[key])
+    assert.equal(keys.length, 1)
+    observed.push(keys[0])
+    return withFirestore(operation)
+  })
+  assert.deepEqual(observed, proxyKeys)
+}
