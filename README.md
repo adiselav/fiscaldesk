@@ -9,8 +9,15 @@ FiscalDesk is a web application in development for individual investors in Roman
 | Public health check | `GET /health` returns HTTP 200 and `{"status":"ok"}` | api-foundation |
 | Connection status | Romanian Vue 3 page with automatic verification and manual retry via `GET /api/health` | web-foundation |
 | Romanian navigation | **Acasă** (`/`), **Despre** (`/despre`) and a link home from unknown pages | web-router |
+| Shared filters | [Pinia store](web/src/stores/filters.js) for developers. Filter controls are planned for task 07. | web-state |
 
 The Vue client and Express 5 API run locally without credentials or external services. Firebase integration and investment records are [planned](docs/ROADMAP.md).
+
+### Account and year filters
+
+Call `useFiltersStore()` in Vue setup to share the selection across routes. It starts with all accounts (`accountId: null`) and the browser's current local year. Use `setAccountId(value)` and `setYear(value)` for [validated updates](docs/ARCHITECTURE.md#shared-filters-web-state). Call `reset()` to clear the account and read the local year again.
+
+Filters stay in memory until a full reload. Changing them sends no requests and leaves the URL unchanged. Pinia needs no additional configuration.
 
 ## Requirements
 
@@ -71,15 +78,15 @@ The Vite development proxy always targets port 3000. On port 5173, `/api/missing
 
 ```bash
 npm --prefix api test
-npm --prefix web test
+TZ=Europe/Bucharest npm --prefix web test
 npm --prefix api run lint
 npm --prefix web run lint
 npm --prefix web run build
 ```
 
-The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. Vitest runs the component, routing and proxy tests once. Vite writes the production build to `web/dist/`. The development proxy is separate from the build. The API has no build step.
+The Node test runner opens and closes temporary HTTP listeners. ESLint requires zero warnings and errors. Vitest runs the component, routing, proxy, startup and filter tests once. The Bucharest timezone lets the year rollover tests distinguish local midnight from UTC. Vite writes the production build to `web/dist/`. The development proxy is separate from the build. The API has no build step.
 
-See the [API](work/done/api-foundation/test-report.md), [connection](work/done/web-foundation/test-report.md) and [navigation](work/done/web-router/test-report.md) reports for manual checks and [technical debt](docs/TECH_DEBT.md) for web test dependency warnings.
+See the [API](work/done/api-foundation/test-report.md), [connection](work/done/web-foundation/test-report.md), [navigation](work/done/web-router/test-report.md) and [shared filter](work/done/web-state/test-report.md) reports for manual checks and [technical debt](docs/TECH_DEBT.md) for web test dependency warnings.
 
 ## Development workflow
 

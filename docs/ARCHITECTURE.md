@@ -9,6 +9,7 @@ The Vue 3 client checks the public Express endpoint through Vite during developm
 | Component | Location | Responsibility |
 | --- | --- | --- |
 | Browser | [main.js](../web/src/main.js), [App.vue](../web/src/App.vue) | Install `vue-router@5.7.7` before mounting Vue 3. Keep navigation and live connection feedback outside RouterView so they persist across pages (web-router) |
+| Shared filters | [main.js](../web/src/main.js), [filters.js](../web/src/stores/filters.js) | Install a fresh `pinia@4.1.1` before Vue Router so each app has its own reactive selection (web-state) |
 | Routes | [router.js](../web/src/router.js), [views](../web/src/views/) | Match `/`, `/despre` and a final catch-all to HomeView, AboutView and NotFoundView respectively (web-router) |
 | Development proxy | [vite.config.js](../web/vite.config.js) | Keep browser requests on the Vite origin and forward API traffic to Express (web-foundation) |
 | API startup | [server.js](../api/src/server.js) | Validate PORT and start the listener only on direct execution or explicit startup so imports open no sockets (api-foundation) |
@@ -61,9 +62,21 @@ On mount, Fetch sends one relative `GET /api/health` to Vite on strict port 5173
 
 A local `ref` tracks pending, success and failure without storing data. Only HTTP 200 with exactly `{"status":"ok"}` succeeds. The status region shows fixed Romanian messages. [Retry](../web/test/App.test.js) enters pending synchronously to prevent overlapping requests. There is no polling.
 
-### Planned investment requests
+### Shared filters (web-state)
 
-Shared Pinia filters are planned for web-state (04).
+The first call to `useFiltersStore()` creates the `filters` store for that Pinia instance. Consumers read its properties directly or use `storeToRefs` when destructuring. Use synchronous actions for writes because direct assignment bypasses validation.
+
+| Action | Accepted input and effect |
+| --- | --- |
+| `setAccountId(value)` | A nonblank string selects one account. Trimming only detects blanks, so the ID retains all original whitespace. Pass `null` for all accounts. |
+| `setYear(value)` | An integer from 1000 through 9999 inclusive selects the calendar year. |
+| `reset()` | Restore both initial defaults together. Set `accountId` to `null` and read `year` from the local clock again, even after New Year. |
+
+Each setter changes only its own field. Invalid calls silently preserve both values without coercion. Server-side query validation and ownership checks belong to api-read (06).
+
+[Navigation and connection retries](../web/test/main.test.js) preserve the selection. Filter actions make no requests. A separate Pinia instance or a full reload starts with fresh defaults because the app keeps both fields in memory only. Controls and results are planned for responsive-lists (07).
+
+### Planned investment requests
 
 1. After sign-in, wait for the authentication state before opening protected routes. Send the Firebase ID token as a bearer token. Clear private Pinia state on sign-out or identity change and discard late responses for the previous user.
 2. In development the browser calls `/api/transactions` at `http://localhost:5173`. Vite proxies to `http://localhost:3000` and strips the leading `/api` once. Express receives `/transactions` with the query intact. In production serve the built SPA and proxy `/api/*` to Express over the same HTTPS origin with the same rewrite. Apply SPA history fallback only to non-API navigation. No Vite server in production.
@@ -95,7 +108,8 @@ Rows with test links describe implemented behavior. Other decisions are proposed
 | D6 | Refuse deletion while children exist to preserve history | Cascades are convenient but can erase many operations. Users must resolve dependencies first | accounts-api |
 | D7 | Integer amounts and explicit scales avoid binary rounding | A decimal library supports more precision but adds a dependency. Unsupported currencies must be rejected | transactions-api |
 | D8 | Use reported gross totals and fees for cash records | Unit-level lots support performance analysis but require matching and precision rules | transactions-api |
-| D9 | Pinia holds filters and results. The API groups all matching records independently of pages | Persisted aggregates may scale better but require synchronization. Initial volume must be small | api-read |
+| D15 | One store per Pinia instance shares filters across views while isolating apps and tests | A module-level singleton avoids a dependency but shares mutable state across apps | [web-state](../web/test/filters.test.js) |
+| D9 | The API will use the shared filters for lists and summaries. The API groups all matching records independently of pages | Persisted aggregates may scale better but require synchronization. Initial volume must be small | api-read |
 | D10 | Start with ordinary API reads and restrictive Firestore rules | Direct listeners improve freshness but introduce a second authorization surface | Deferred reserve |
 | D11 | Keep one private PDF per transaction via Admin and existing Fetch | Multiple files and direct browser uploads require additional lifecycle and access rules. The API must cap request size | private-storage |
 | D12 | Use one ordered query for sorting and paging | Client-only sorting is simpler but misorders page boundaries. Server orders require indexes | query-api |
