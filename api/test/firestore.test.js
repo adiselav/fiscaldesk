@@ -24,8 +24,7 @@ test("T1 imports need no settings, connections or listeners", async () => {
   })
 })
 
-test("T2–T3 ambient configuration never supplies or repairs required values", async () => {
-  const { withFirestore } = await import("../src/firestore.js")
+function* invalidCases() {
   const ambient = {
     GOOGLE_CLOUD_PROJECT: settings.GCLOUD_PROJECT,
     FIREBASE_CONFIG: JSON.stringify({ projectId: settings.GCLOUD_PROJECT }),
@@ -40,11 +39,16 @@ test("T2–T3 ambient configuration never supplies or repairs required values", 
       "127.0.0.1", "127.0.0.1:8081", "127.0.0.1:08080", "[::1]:8080"]
   }
   for (const extra of [{}, ambient]) {
-    await checkInvalid(withFirestore, { ...extra, GCLOUD_PROJECT: undefined, FIRESTORE_EMULATOR_HOST: undefined })
+    yield { ...extra, GCLOUD_PROJECT: undefined, FIRESTORE_EMULATOR_HOST: undefined }
     for (const [key, values] of Object.entries(invalid)) {
-      for (const value of values) await checkInvalid(withFirestore, { ...extra, ...settings, [key]: value })
+      for (const value of values) yield { ...extra, ...settings, [key]: value }
     }
   }
+}
+
+test("T2–T3 ambient configuration never supplies or repairs required values", async () => {
+  const { withFirestore } = await import("../src/firestore.js")
+  for (const changes of invalidCases()) await checkInvalid(withFirestore, changes)
 })
 
 test("T3a cold proxy rejection and T3 independent operation failures", async () => {
@@ -200,3 +204,28 @@ async function checkSingleProxies(withFirestore) {
   })
   assert.deepEqual(observed, proxyKeys)
 }
+
+test("each invalid target rejects without proxies and succeeds when corrected", async () => {
+  const { withFirestore } = await import("../src/firestore.js?paired")
+  await seeded(populated, async () => {
+    try {
+      for (const changes of invalidCases()) {
+        assert.deepEqual(proxyState(), populated)
+        await checkInvalid(operation => {
+          assert.deepEqual(proxyState(), {})
+          for (const [key, value] of Object.entries(changes)) {
+            assert.equal(Object.hasOwn(process.env, key), value !== undefined)
+            assert.ok(process.env[key] === value)
+          }
+          return withFirestore(operation)
+        }, changes)
+        assert.deepEqual(proxyState(), populated)
+        await checkDispatch(withFirestore, changes)
+      }
+      await checkSingleProxies(withFirestore)
+      await checkDispatch(withFirestore)
+    } finally {
+      await closeAdmin()
+    }
+  })
+})
