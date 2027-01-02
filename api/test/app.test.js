@@ -4,6 +4,7 @@ import console from "node:console"
 import { once } from "node:events"
 import { test } from "node:test"
 import { setImmediate } from "node:timers/promises"
+import { gzipSync } from "node:zlib"
 import express from "express"
 import { createApp } from "../src/app.js"
 
@@ -21,11 +22,12 @@ async function listen(t, router) {
 async function fixture(t, router) {
   const { base, logs } = await listen(t, router)
 
-  return async (path, status, expected, body) => {
+  return async (path, status, expected, body, overrides) => {
     const method = body === undefined ? "GET" : "POST"
     const headers = body === undefined ? {} : {
       "Content-Type": "application/json",
-      Authorization: "Bearer header-marker"
+      Authorization: "Bearer header-marker",
+      ...overrides
     }
     const response = await globalThis.fetch(base + path, { method, headers, body })
     const data = await response.json()
@@ -128,4 +130,63 @@ test("late errors abort partial responses without logging the exception", async 
   await flushErrorCallbacks()
   assert.deepEqual(logs, [])
   assert.equal(errorLog.mock.callCount(), 0)
+})
+
+const payload = { value: "body-marker" }
+const json = JSON.stringify(payload)
+
+async function postFixture(t) {
+  const errorLog = t.mock.method(console, "error", () => {})
+  const router = express.Router()
+  let entries = 0
+  let failure
+  router.post("/path-marker", (req, res) => {
+    entries++
+    if (failure) throw Object.assign(new Error("exception-marker"), failure)
+    res.json(req.body)
+  })
+  const request = await fixture(t, router)
+  return async (status, expected, headers, body = json, error) => {
+    failure = error
+    const before = entries
+    await request("/path-marker?q=query-marker", status, expected, body, headers)
+    assert.equal(entries - before, status === 415 ? 0 : 1)
+    assert.equal(errorLog.mock.callCount(), 0)
+  }
+}
+
+test("unsupported JSON charset fails before routing", async t => {
+  const post = await postFixture(t)
+  await post(415, {
+    code: "UNSUPPORTED_CHARSET",
+    message: "Setul de caractere al cererii nu este acceptat."
+  }, { "Content-Type": "application/json; charset=iso-8859-1" })
+})
+
+test("unsupported content encoding fails before routing", async t => {
+  const post = await postFixture(t)
+  await post(415, {
+    code: "UNSUPPORTED_CONTENT_ENCODING",
+    message: "Codificarea conținutului cererii nu este acceptată."
+  }, { "Content-Encoding": "x-marker" })
+})
+
+test("partial matches for parser errors remain safe internal failures", async t => {
+  const post = await postFixture(t)
+  for (const error of [
+    { status: 415 },
+    { status: 415, type: "unknown-marker" },
+    { status: 400, type: "charset.unsupported" },
+    { status: 400, type: "encoding.unsupported" }
+  ]) {
+    await post(500, {
+      code: "INTERNAL_ERROR", message: "A apărut o eroare internă."
+    }, {}, json, error)
+  }
+})
+
+test("UTF-8 and gzip JSON reach the route once each", async t => {
+  const post = await postFixture(t)
+  await post(200, payload, { "Content-Type": "application/json; charset=utf-8" })
+  await post(200, payload, { "Content-Encoding": "gzip" }, gzipSync(json))
 })

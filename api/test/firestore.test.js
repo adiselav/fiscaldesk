@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
-import { Server } from "node:net"
+import { Server, Socket } from "node:net"
 import process from "node:process"
 import test from "node:test"
+import { setImmediate } from "node:timers/promises"
 import {
   checkInvalid, checkProxies, checkUnavailable, closeAdmin, offline, settings
 } from "../integration/support.js"
@@ -103,4 +104,87 @@ test("F1 rejects a matching foreign Admin app and retries after owner cleanup", 
       await closeAdmin()
     }
   })
+})
+
+const proxyKeys = ["grpc_proxy", "GRPC_PROXY", "https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"]
+const populated = Object.fromEntries(proxyKeys.map((key, i) => [key, "http://127.0.0.1:" + (i + 1)]))
+
+function proxyState() {
+  return Object.fromEntries(proxyKeys.filter(key => Object.hasOwn(process.env, key))
+    .map(key => [key, process.env[key]]))
+}
+
+function setProxies(values) {
+  for (const key of proxyKeys) delete process.env[key]
+  Object.assign(process.env, values)
+}
+
+async function seeded(values, run) {
+  const saved = proxyState()
+  try {
+    setProxies(values)
+    assert.deepEqual(proxyState(), values)
+    await run()
+  } finally {
+    setProxies(saved)
+  }
+}
+
+async function checkDispatch(withFirestore, extra = {}) {
+  await offline(async () => {
+    assert.deepEqual(proxyState(), {})
+    Object.assign(process.env, extra, settings)
+    let entries = 0
+    const sentinel = Symbol()
+    const result = await withFirestore(() => {
+      entries++
+      return sentinel
+    })
+    assert.equal(entries, 1)
+    assert.equal(result, sentinel)
+  })
+}
+
+test("offline dispatch works with all inherited proxies and with none", async () => {
+  await setImmediate() // Flush pending test reporter writes before trapping output.
+  const { withFirestore } = await import("../src/firestore.js?inherited")
+  try {
+    for (const values of [populated, {}]) {
+      await seeded(values, () => checkDispatch(withFirestore))
+    }
+  } finally {
+    await closeAdmin()
+  }
+})
+
+test("offline restores proxy presence, values and guards on every exit", async () => {
+  await setImmediate() // Flush pending test reporter writes before trapping output.
+  const mixed = { http_proxy: "", HTTPS_PROXY: populated.HTTPS_PROXY }
+  for (const values of [{}, populated, mixed]) {
+    for (const mode of ["success", "throw", "reject"]) {
+      await seeded(values, async () => {
+        const { stdout, stderr } = process
+        const out = stdout.write
+        const err = stderr.write
+        const connect = Socket.prototype.connect
+        const sentinel = new Error("failure-marker")
+        function run() {
+          assert.deepEqual(proxyState(), {})
+          assert.notEqual(stdout.write, out)
+          assert.notEqual(stderr.write, err)
+          assert.notEqual(Socket.prototype.connect, connect)
+          process.env.http_proxy = "changed"
+          process.env.GRPC_PROXY = ""
+          if (mode === "throw") throw sentinel
+          if (mode === "reject") return setImmediate().then(() => { throw sentinel })
+        }
+        if (mode === "success") await offline(run)
+        else await assert.rejects(offline(run), error => error === sentinel)
+        assert.deepEqual(proxyState(), values)
+        assert.equal(stdout.write, out)
+        assert.equal(stderr.write, err)
+        assert.equal(Socket.prototype.connect, connect)
+      })
+    }
+  }
 })
