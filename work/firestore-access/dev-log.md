@@ -2,7 +2,7 @@
 task: firestore-access
 artifact: dev-log
 plan_version: 2
-round: 1
+round: 2
 status: done
 ---
 
@@ -40,6 +40,25 @@ status: done
 Inspected the installed sources and generated lock before running. Firestore 9.4.1 DocumentReference.get calls getAll, then DocumentReader and requestStream for BatchGetDocuments. No progress on a closed port means no DocumentReader restart. Firestore _retry allows five attempts. Firestore API 0.7.1 configures a 300 s method timeout and a 600 s retry budget. The generated stream descriptor leaves GAX streaming retries opt-in. google-gax 6.18.1 createApiCall uses addTimeoutArg for the RPC deadline and StreamProxy delegates to retry-request 9.2.0. Its two default no-response retries have delays capped by remaining time in a 600 s window. grpc-js 1.14.7 connection attempts remain within the RPC deadline.
 
 Allow a final 300 s RPC per window. Outer backoff starts at zero, then 1, 1.5, 2.25 and 3.375 s with up to 50% jitter. Conservative bound 5 × (600 + 300) + 12.1875 = 4512.1875 s. Adding 120 s and rounding up gives a 4633 s parent watchdog. Termination fails the test. Actual natural rejection passed in 43.96 s and again in 40.78 s after fixing the explicit node:url import flagged by lint.
+
+## Increment 4: round 2: F1
+
+- Commit: `26e9c3a` fix(api): reject pre-existing Firebase Admin apps with the reserved name
+- `api/src/firestore.js` checks the Admin registry immediately before first creation. A reserved name collision yields FIRESTORE_UNAVAILABLE before client access, even with identical options.
+- `api/test/firestore.test.js` uses a fresh module import to keep T3 independent. The fixture owns the matching app and unused client, checks identity and the ability to configure the client, then terminates and deletes them by reference.
+- Decisions and review focus: no await between the registry check and creation. Retain the private app on client setup failure and reset only the failed promise. A collision leaves no private app.
+- Tests: F1 requires the exact safe error, zero callback entries, connections and output, then successful initialization and reuse of the new client after owner cleanup. No plan deviation.
+
+### Round 2 verification
+
+| Command | Result |
+| --- | --- |
+| `node --test --test-name-pattern=F1 api/test/firestore.test.js` before the fix | Failed as expected with Missing expected rejection. |
+| `npm --prefix api test`, `npm --prefix api run lint` | 14/14 passed including F1 and independent T3 failures. No lint errors or warnings. No API build script. |
+| Plan stopped-emulator command | T6 passed 1/1 in 41.26 s with real refusal. Installed retry versions match increment 3. Lock and 4633 s watchdog unchanged. |
+| Plan emulators:exec command | T4 and T5 passed 33/33, including warm guards, Hub removal and all 30 denials with unchanged data. No rules warnings or remaining emulator listeners. |
+
+No skips. Retained prior web and manual rules evidence because neither changed. Against main, 88 production lines (7 manifest, 60 module, 13 configuration, 8 rules), four files and one runtime dependency. No new debt or placeholders.
 
 ## Commands
 
