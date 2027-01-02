@@ -4,7 +4,7 @@ artifact: pr
 branch: web-state
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/adiselav/fiscaldesk/pull/4
 ---
 
 # feat(web-state): share account and year filters with Pinia
